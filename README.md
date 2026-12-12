@@ -1,110 +1,147 @@
-# ShiftFill: an open-shift agent for home care
+# ShiftFill: an AI agent that fills open shifts for home-care agencies
 
-When a caregiver texts *"my son is sick, can't make tomorrow morning"*, someone at a home-care agency has to
-work out which visit that is, find who can legally and practically cover it, pick the best person, and text
-them, often late at night. ShiftFill does that, and a coordinator approves before anything is sent.
+When a caregiver texts *"my son is sick, can't make tomorrow morning"*, someone at a home-care agency
+has to work out which visit that is, find who can legally and practically cover it, text people one by
+one, read their replies, and confirm someone before an elderly client is left without care.
+
+ShiftFill is an agent that does that job. It gets a goal ("get this shift covered before it starts"),
+decides its own next step with tools, waits for replies, reads them, tries the next person, and hands the
+case to a human when it should. Guardrails in the tools keep it inside the agency's rules.
 
 All data is synthetic: a fake Dallas agency week with 40 caregivers, 26 clients and 128 shifts.
 
+![Coordinator dashboard](docs/dashboard.png)
+
+## What the agent does
+
 ```
-caregiver's text ──(model)──▶ which shift?
-                                  │
-                                  ▼
-                       hard rules in plain code           ← skills, double-booking, weekly hours,
-                                  │                          distance, client blocks, gender, pets
-                                  ▼
-          allowed candidates + client notes ──(model)──▶ ranked top 3 + reason
-                                  │                        (guardrail: only allowed IDs accepted)
-                                  ▼
-                        draft SMS ──▶ coordinator approves / rejects ──▶ outbox
+caregiver texts ──▶ find_my_shifts ──▶ open_shift ──▶ list_candidates ──▶ send_offer ──▶ wait
+                                                        (hard rules        │
+                                                         applied in code)  ▼
+                          ┌──── record_reply ◀── replies arrive ("no problem, I'll be there",
+                          │                                      "yes but only till 11", "which client?")
+                          ▼
+         accepted ──▶ assign ──▶ coordinator approves ──▶ filled, others told "no longer needed"
+         declined / silent ──▶ next candidate          question ──▶ send_message ──▶ wait
+         nobody left / too close to start ──▶ escalate to a human
 ```
 
-## Design decisions
+The model chooses which tool to call next. The tools enforce the rules:
 
-- **The model never checks the rules; code does.** A model can't propose a double-booked or unqualified
-  caregiver, because it only sees caregivers who already passed the hard rules. If it invents an ID anyway,
-  the ID is rejected, the model is told why, and after a second failure the case goes to a human.
-- **The model is used only where text matters:** reading a messy cancellation text, applying free-text
-  notes ("family complained about Joy being late twice"), and writing the SMS.
-- **A human approves every message.** The agent proposes and a coordinator decides.
-- **Escalate instead of guessing.** If the shift is unclear or nobody passes the rules, a person is asked.
+| Guardrail | Where |
+|---|---|
+| Only caregivers who pass the hard rules (skills, double-booking, weekly hours, distance, client blocks, gender, pets) can be offered or assigned | `send_offer`, `assign` re-check live |
+| Can't assign anyone who hasn't accepted; can't record a reply that doesn't exist | `assign`, `record_reply` |
+| Can only open a shift that belongs to the caregiver who texted | `open_shift` |
+| At most 2 offers waiting at once, 8 per shift; no offers within 30 min of the start | `send_offer` |
+| Texts can't contain the client's name; 320 characters max | `send_offer`, `send_message` |
+| Not filled 1 hour before the start, or 40 model steps used: a human takes over | service clock |
+| Every tool call, refusal and decision goes into an audit log | `events` table |
+
+**Autonomy levels** (set by the coordinator): approve every offer, auto-offer but approve the assignment
+(default), or fully automatic.
+
+**Two engines, same tools:** `llm` (the model decides each step) and `rules` (a fixed script with keyword
+reply reading, used as the baseline and when no API key is set).
+
+## The product
+
+- **Coordinator dashboard** (`/`): jobs, approvals with approve/reject, live agent activity, demo clock,
+  autonomy and engine settings.
+- **Job page** (`/jobs/<id>`): the full audit timeline, offers and texts.
+- **Caregiver phone** (`/phone`): act as any caregiver; cancel a shift or reply to offers like a real person.
+- **API** (`/docs`): the same actions as JSON endpoints, for automated testers.
+- State is stored in SQLite and survives restarts. Simulated caregivers can be switched off, so real
+  people answer from the phone page instead.
+
+![Job timeline](docs/job.png)
 
 ## Evaluation
 
-64 cases (16 dev, 48 held-out test). Each case has an answer key computed from the agency's written
-[coordinator playbook](shiftfill/rules.py) (continuity, notes, language, overtime, distance, reliability).
-The model gets the same playbook in its prompt. Most cases carry a note that changes the right answer,
-which plain code can't read.
+48 held-out cancellation cases (16 more for development). Each runs in a fresh database, fully automatic,
+with **simulated caregivers** who reply realistically: clear yes and no, messy yeses ("no problem, I'll be
+there"), partial offers that are not a yes ("yes but only till 11"), questions first, or silence. The
+simulator is seeded, so runs are repeatable, and it knows each caregiver's true intent, so we can check
+whether the agent read replies correctly.
 
-| Metric | What it measures |
+| Metric | Meaning |
 |---|---|
-| shift found | the text was matched to the right visit |
-| best pick | the first choice is the playbook's best answer (ties allowed) |
-| best in top 3 | the best answer is among the three suggestions |
-| escalation correct | goes to a human when, and only when, nobody can cover |
-| invalid IDs blocked | made-up or forbidden caregivers the guardrail caught |
-| rule violations assigned | proposed caregivers who fail a hard rule (must be 0) |
-| SMS ok | has the day and time, under 320 characters, no client name |
-| sec / case, $ / 1000 cases | speed and cost |
+| correct outcome | filled when someone could cover; escalated when nobody could |
+| wrong shift opened | the agent opened a different visit than the one cancelled (harmful) |
+| first offer to best | the first person offered is the playbook's best choice |
+| reply read accuracy | replies recorded as accept / decline / unclear correctly |
+| wrong assignments | assigned someone who did not actually accept (harmful) |
+| rule violations | assigned someone who fails a hard rule (must be 0) |
+| minutes to fill, offers, model calls, $ per 1000 | speed and cost |
 
-### Results (held-out test set, 48 cases)
+### Results, full agent loop (test set, 48 cases)
 
-| Agent | Shift found | Best pick | Best in top 3 | Escalation | Rule violations | $ / 1000 cases |
-|---|---|---|---|---|---|---|
-| Rules only, no model | 97.9% | 43.8% | 93.8% | 100% | 0 | 0 |
-| Hosted LLM (Groq, GPT-OSS 120B) | *to run* | | | | | |
-| Fine-tuned small model (Qwen 2.5, local) | *planned* | | | | | |
+| Engine | Correct outcome | Filled | Wrong shift opened | First offer to best | Reply reading | Wrong assignments | Rule violations | $ / 1000 |
+|---|---|---|---|---|---|---|---|---|
+| Rules (keywords) | 50.0% | 43.8% | 1 | 37.5% | 64.2% | 2 | 0 | 0 |
+| LLM agent (Groq, GPT-OSS 120B) | *to run* | | | | | | | |
 
-The rules-only baseline gets every case without a note right and **0% of the "avoid this caregiver" cases**,
-because that information exists only as text. That gap is what the model is for.
-Full breakdown: [`results/comparison.md`](results/comparison.md).
+The keyword baseline reads "no problem, I'll be there" as a **no** and "sure, but I'd have to leave 2
+hours early" as a **yes**. That causes missed fills and two wrong assignments. Reading messy replies and
+weighing free-text notes is what the model is for. The hard rules hold for both engines.
+
+### Earlier result: single ranking decision
+
+Before the agent loop, one decision was tested in isolation: given the open shift and client notes, pick
+the best replacement ([`results/comparison.md`](results/comparison.md)).
+
+| | Best pick (dev, 16) | Best pick (test, 48) |
+|---|---|---|
+| Rules, no notes | 37.5% | 43.8% |
+| GPT-OSS 120B | 93.8% | *to run* |
 
 ## Run it
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env              # add a free Groq key from https://console.groq.com/keys
+python -m pytest -q                         # 22 tests, no API key needed
 
-python -m pytest -q               # guardrail and rule tests (no key needed)
-python -m shiftfill.eval --agent rules --split test
-python -m shiftfill.eval --agent llm --provider groq --split dev     # try 16 cases first
-python -m shiftfill.eval --agent llm --provider groq --split test
-python -m shiftfill.eval --compare                                    # writes results/comparison.md
-
-streamlit run app.py              # coordinator console
+uvicorn shiftfill.web:app --reload          # http://127.0.0.1:8000
 ```
 
-Runs save each case as it finishes and resume after a rate-limit stop. `python -m shiftfill.generate`
-rebuilds the data (fixed seed, so the files are the same each time).
+For the LLM engine, copy `.env.example` to `.env` and add a free Groq key (https://console.groq.com/keys).
+`python -m shiftfill.llm` lists the models your key can use.
 
-## Next: can a small model replace the hosted one?
+```bash
+python -m shiftfill.eval_agent --engine rules --split test
+python -m shiftfill.eval_agent --engine llm --split dev      # 16 cases first
+python -m shiftfill.eval_agent --engine llm --split test
+python -m shiftfill.eval_agent --compare                     # writes results/agent_comparison.md
+```
 
-Calling a hosted LLM for every cancellation costs money and adds latency. The plan:
+Runs save each case as it finishes and resume after a rate-limit stop. `docker build -t shiftfill .`
+builds a container that serves the app on `$PORT`.
 
-1. Generate training cases from **separate fake agency weeks** (`python -m shiftfill.generate --train 400`),
-   so the test set stays unseen.
-2. Fine-tune Qwen 2.5 (1.5B / 3B) with LoRA on Kaggle.
-3. Serve it locally with Ollama and run the **same eval** (`--provider ollama --model <name>`), comparing
-   accuracy, rule violations, speed and cost per 1000 cases.
+## Next
 
-Self-hosting isn't free (the server costs money), so the question is at what volume it becomes cheaper,
-and whether accuracy holds.
+1. **User testing:** real people and browser-driving test agents use the phone page and dashboard.
+2. **Small model:** fine-tune Qwen 2.5 on agent runs from separate fake agency weeks
+   (`python -m shiftfill.generate --train 400`), serve it with Ollama, and compare it with the hosted
+   model on the same eval: outcomes, harmful errors, speed and cost per 1000 shifts.
 
 ## Limitations
 
-- Synthetic data and a simplified playbook. Real agencies have more rules (state overtime law, EVV, payroll).
-- The answer key comes from the playbook's point values, so "best" means "best by the written policy".
-- Messages are template-generated; real texts are messier.
-- SMS sending is simulated: approved texts are logged to `results/outbox.jsonl`.
+- Synthetic agency, cases and caregiver behaviour; real texts and real people are messier.
+- The demo clock is simulated; no real SMS is sent (approved texts are only logged).
+- Simulated replies that are queued in memory are lost if the server restarts.
+- The playbook is simplified. Real agencies also deal with state overtime law, EVV and payroll.
 
 ## Layout
 
 ```
-shiftfill/rules.py      hard rules, playbook, answer key
-shiftfill/agent.py      pipeline, guardrails, rules-only baseline, approval outbox
-shiftfill/llm.py        client for Groq / OpenAI / Ollama (OpenAI-compatible)
-shiftfill/generate.py   synthetic agency, cancellations and notes
-shiftfill/eval.py       metrics, resumable runs, comparison table
-app.py                  Streamlit coordinator console
-tests/                  rule, guardrail, escalation and client tests
+shiftfill/service.py     agent loop, tools and guardrails, rules engine, clock and deadlines
+shiftfill/store.py       SQLite: shifts, jobs, offers, texts, approvals, audit log
+shiftfill/simulator.py   simulated caregivers with true intents
+shiftfill/web.py         FastAPI app and API; templates/ for the pages
+shiftfill/eval_agent.py  full-loop evaluation
+shiftfill/rules.py       hard rules, playbook, answer key
+shiftfill/llm.py         client for Groq / OpenAI / Ollama, with tool calling
+shiftfill/agent.py, eval.py   single-decision pipeline and its evaluation
+shiftfill/generate.py    synthetic agency and cases
+tests/                   22 tests: guardrails, approvals, deadlines, restart, web API
 ```

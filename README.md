@@ -74,16 +74,41 @@ whether the agent read replies correctly.
 | rule violations | assigned someone who fails a hard rule (must be 0) |
 | minutes to fill, offers, model calls, $ per 1000 | speed and cost |
 
-### Results, full agent loop (test set, 48 cases)
+### Results, full agent loop (test set, 48 held-out cases)
 
-| Engine | Correct outcome | Filled | Wrong shift opened | First offer to best | Reply reading | Wrong assignments | Rule violations | $ / 1000 |
-|---|---|---|---|---|---|---|---|---|
-| Rules (keywords) | 50.0% | 43.8% | 1 | 37.5% | 64.2% | 2 | 0 | 0 |
-| LLM agent (Groq, GPT-OSS 120B) | *to run* | | | | | | | |
+Scoring uses the simulator's hidden truth: in 35 cases at least one allowed caregiver would have said yes
+(**fillable**), in 12 nobody would, and 1 text was genuinely ambiguous. A correct outcome is a fill when
+someone would accept, and a handover to a human otherwise.
 
-The keyword baseline reads "no problem, I'll be there" as a **no** and "sure, but I'd have to leave 2
-hours early" as a **yes**. That causes missed fills and two wrong assignments. Reading messy replies and
-weighing free-text notes is what the model is for. The hard rules hold for both engines.
+| | LLM agent (DeepSeek V4.1 Flash) | Rules agent (keywords) |
+|---|---|---|
+| **Filled when fillable** | **35 / 35 (100%)** | 19 / 35 (54%) |
+| Correct outcome, all 48 | **100%** | 64.6% |
+| Replies read correctly | **92.6%** | 64.2% |
+| First offer to the playbook's best caregiver | **87.5%** | 37.5% |
+| Wrong assignments (assigned someone who didn't accept) | **0** | 2 |
+| Wrong shift opened | **0** | 1 |
+| Hard-rule violations | 0 | 0 |
+| Partial offers correctly refused ("only if I can come an hour late") | yes, every time | no |
+| Offers per case / median minutes to fill | 2.8 / 50 | 4.0 / 44 |
+| Model calls per case | 13.3 | 0 |
+| Cost per 1000 shifts (DeepSeek peak list price; real cost lower with caching) | ~$11 | $0 |
+
+Dev set (16 cases): LLM agent 100% correct, 15/15 fillable filled; rules agent 75%.
+
+**What went wrong, honestly:**
+- One ambiguous text ("cancel Mrs. Martin tomorrow", with two visits with Mrs. Martin that day): the agent
+  escalated instead of guessing, which is right, but asking the caregiver would be better. The rules agent
+  guessed. (This text came from a bug in the case generator.)
+- One case where nobody would accept: the agent kept waiting on a caregiver who never replied, for 9 hours,
+  until the step limit handed it to a human. The outcome was right but slow. Fixed afterwards: offers with no
+  reply expire after 60 minutes and the agent is told to move on. This fix was made after seeing the test
+  set, so it needs checking on fresh cases before claiming a gain.
+- An earlier dev run opened the wrong shift once ("tomorrow" vs tonight). Fixed by labelling shifts
+  today/tomorrow and by naming the cancelled shift in the confirmation text, so the caregiver can reply WRONG.
+
+The hosted model was also tried on Groq (GPT-OSS 120B), but the free tier's 200k tokens per day covers
+only about 8 agent cases, so the full run used DeepSeek.
 
 ### Earlier result: single ranking decision
 
@@ -102,18 +127,19 @@ proposed that were not allowed, so no forbidden caregiver was ever offered.
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                         # 22 tests, no API key needed
+python -m pytest -q                         # 25 tests, no API key needed
 
 uvicorn shiftfill.web:app --reload          # http://127.0.0.1:8000
 ```
 
-For the LLM engine, copy `.env.example` to `.env` and add a free Groq key (https://console.groq.com/keys).
-`python -m shiftfill.llm` lists the models your key can use.
+For the LLM engine, copy `.env.example` to `.env` and add a DeepSeek or Groq key, and set `LLM_PROVIDER` for the web app.
+`python -m shiftfill.llm deepseek` lists the models your key can use.
 
 ```bash
 python -m shiftfill.eval_agent --engine rules --split test
-python -m shiftfill.eval_agent --engine llm --split dev      # 16 cases first
-python -m shiftfill.eval_agent --engine llm --split test
+python -m shiftfill.eval_agent --engine llm --provider deepseek --split dev   # 16 cases first
+python -m shiftfill.eval_agent --engine llm --provider deepseek --split test
+python -m shiftfill.eval_agent --rescore                     # fair scoring for saved runs
 python -m shiftfill.eval_agent --compare                     # writes results/agent_comparison.md
 ```
 
@@ -146,5 +172,5 @@ shiftfill/rules.py       hard rules, playbook, answer key
 shiftfill/llm.py         client for Groq / OpenAI / Ollama, with tool calling
 shiftfill/agent.py, eval.py   single-decision pipeline and its evaluation
 shiftfill/generate.py    synthetic agency and cases
-tests/                   22 tests: guardrails, approvals, deadlines, restart, web API
+tests/                   25 tests: guardrails, approvals, deadlines, restart, web API
 ```

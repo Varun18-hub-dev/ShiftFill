@@ -1,7 +1,10 @@
 {
  "run": "agent_rules__test",
  "cases": 48,
- "correct_outcome_%": 50.0,
+ "correct_outcome_%": 64.6,
+ "fill_rate_when_fillable_%": 54.3,
+ "missed_fills": 16,
+ "fillable_cases": 35,
  "filled_%": 43.8,
  "shift_identified_%": 97.9,
  "wrong_shift_opened": 1,

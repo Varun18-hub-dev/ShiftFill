@@ -26,6 +26,7 @@ MAX_MODEL_CALLS = 40
 WAIT_DEFAULT_MIN = 20
 DEADLINE_BEFORE_START_MIN = 60   # if not filled this close to the start, a human takes over
 OFFER_CUTOFF_BEFORE_START_MIN = 30
+OFFER_EXPIRY_MIN = 60           # an offer with no reply this long expires, so the agent moves on
 
 SYSTEM = """You are ShiftFill, the scheduling agent at a US home-care agency. You work through tools only.
 
@@ -227,7 +228,11 @@ class Service:
             return
         replies = self._reply_lines(job_id)
         lines = [f"Now: {s.now():%a %d %b %H:%M}.", *replies]
-        if not replies:
+        expired = self._expire_offers(job_id)
+        if expired:
+            lines.append(f"No reply in {OFFER_EXPIRY_MIN} minutes, so these offers expired: {', '.join(expired)}. "
+                         f"Offer the next best candidate, or escalate if nobody is left.")
+        if not replies and not expired:
             if not timed_out:
                 return
             waiting = [o["caregiver_id"] for o in s.offers(job_id) if o["status"] == "sent"]
@@ -237,6 +242,17 @@ class Service:
             lines.append(f"The shift starts {sh['date']} {sh['start']}.")
         s.update_job(job_id, status="running", wake_at=None)
         self._run(job_id, "\n".join(lines))
+
+    def _expire_offers(self, job_id: int) -> list[str]:
+        s, out = self.store, []
+        for o in s.offers(job_id):
+            if o["status"] == "sent" and not o["reply"] and o["sent_at"] and \
+                    s.now() - datetime.fromisoformat(o["sent_at"]) >= timedelta(minutes=OFFER_EXPIRY_MIN):
+                s.update_offer(o["id"], status="expired", reply="(no reply)")
+                s.add_message(o["caregiver_id"], "out", "No worries, this shift offer has been withdrawn.", job_id)
+                s.log(job_id, "code", "offer_expired", {"caregiver_id": o["caregiver_id"]})
+                out.append(o["caregiver_id"])
+        return out
 
     def _reply_lines(self, job_id: int) -> list[str]:
         out = []

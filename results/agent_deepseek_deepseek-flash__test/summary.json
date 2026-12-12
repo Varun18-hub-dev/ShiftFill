@@ -1,7 +1,10 @@
 {
  "run": "agent_deepseek_deepseek-flash__test",
  "cases": 48,
- "correct_outcome_%": 79.2,
+ "correct_outcome_%": 100.0,
+ "fill_rate_when_fillable_%": 100.0,
+ "missed_fills": 0,
+ "fillable_cases": 35,
  "filled_%": 72.9,
  "shift_identified_%": 97.9,
  "wrong_shift_opened": 0,

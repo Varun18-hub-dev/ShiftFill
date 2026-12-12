@@ -164,3 +164,17 @@ def test_caregiver_can_flag_wrong_shift_and_a_human_takes_over():
     j = st.job(job)
     assert j["status"] == "needs_human" and "wrong shift" in j["outcome"]
     assert all(o["status"] != "sent" for o in st.offers(job))
+
+
+def test_silent_offer_expires_and_agent_is_told():
+    st0 = Store(world_path=ROOT / "data/world.json")
+    st0.reset(clock=CASE["sent_at"])
+    cg = allowed_and_excluded(st0)[0][0]
+    st, svc, model = setup(replies=open_steps() + [
+        {"tool": [("send_offer", {"caregiver_id": cg, "text": "Can you cover?"}), ("wait", {"minutes": 30})]},
+        {"tool": ("wait", {"minutes": 30})},
+        {"tool": ("escalate", {"reason": "nobody left"})}])
+    job = svc.inbound_sms(CASE["caregiver_id"], CASE["message"])
+    svc.tick(minutes=65)
+    assert st.offer_for(job, cg)["status"] == "expired"
+    assert any("expired" in p for p in model.prompts)

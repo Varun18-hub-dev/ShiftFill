@@ -120,6 +120,8 @@ def describe(e: dict) -> str:
     if k.endswith("_approved") or k.endswith("_rejected"):
         return f"👤 Coordinator {k.replace('_', ' ')} for {cg_name(d.get('caregiver_id'))}" + (
             f": {d['note']}" if d.get("note") else "")
+    if k == "offer_expired":
+        return f"⌛ Offer to {cg_name(d.get('caregiver_id'))} expired (no reply in 60 min)"
     if k == "error":
         return f"⚠️ Error: {d.get('error')}"
     return f"{k}: {json.dumps(d)[:160]}"

@@ -92,7 +92,8 @@ def run(args) -> None:
     (out / "meta.json").write_text(json.dumps({"engine": args.engine, "price_in": price[0], "price_out": price[1]}))
     log = out / "cases.jsonl"
     if log.exists():  # drop cases that only failed because of rate limits, so they run again
-        keep = [l for l in log.read_text().splitlines() if "HTTP 429" not in (json.loads(l).get("escalate_reason") or "")]
+        keep = [l for l in log.read_text().splitlines()
+                if not any(x in (json.loads(l).get("escalate_reason") or "") for x in ("HTTP 4", "HTTP 5"))]
         log.write_text("".join(k + "\n" for k in keep))
     done = {json.loads(l)["case_id"] for l in log.read_text().splitlines()} if log.exists() else set()
     print(f"Agent eval: {name} on {len(cases)} {args.split} cases ({len(done)} already done)", flush=True)
@@ -102,7 +103,7 @@ def run(args) -> None:
         try:
             r = run_one(c, args.engine, factory)
         except QuotaExhausted as e:
-            print(f"\nStopped: {e}\nFinished cases are saved. Run the same command later and it continues from "
+            print(f"\nStopped: {e}\nNo case was counted as failed. Finished cases are saved. Run the same command later and it continues from "
                   f"{c['case_id']}.", flush=True)
             break
         with log.open("a") as f:

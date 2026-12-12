@@ -13,7 +13,8 @@ import urllib.request
 from dataclasses import dataclass, field
 
 class QuotaExhausted(RuntimeError):
-    """The provider's daily/long quota is used up. Runs should stop and resume later, not fail cases."""
+    """The provider can't serve requests right now (daily quota used up, bad key, no balance).
+    Runs stop and resume later instead of recording failed cases."""
 
 
 def _load_dotenv(path: str = ".env") -> None:
@@ -103,6 +104,9 @@ class ChatModel:
                 wait = float(e.headers.get("retry-after") or 2 ** attempt * 3)
                 if e.code == 429 and ("per day" in detail or wait > 120):
                     raise QuotaExhausted(f"Daily limit reached for {self.model}: {detail[:200]}") from e
+                if e.code in (401, 402, 403) and "1010" not in detail:
+                    what = {401: "API key rejected", 402: "account has no balance", 403: "access denied"}[e.code]
+                    raise QuotaExhausted(f"{what} by {self.provider}: {detail[:200]}") from e
                 if e.code in (429, 500, 502, 503) and attempt < 5:
                     print(f"  [{e.code}] waiting {wait:.0f}s and retrying...", flush=True)
                     time.sleep(min(wait, 90))

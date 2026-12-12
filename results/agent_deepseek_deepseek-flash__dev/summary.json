@@ -1,0 +1,17 @@
+{
+ "run": "agent_deepseek_deepseek-flash__dev",
+ "cases": 16,
+ "correct_outcome_%": 100.0,
+ "filled_%": 93.8,
+ "shift_identified_%": 100.0,
+ "wrong_shift_opened": 0,
+ "first_offer_to_best_%": 87.5,
+ "reply_read_accuracy_%": 91.4,
+ "wrong_assignments": 0,
+ "rule_violations": 0,
+ "offers_per_case": 2.56,
+ "median_minutes_to_fill": 27.0,
+ "model_calls_per_case": 12.1,
+ "usd_per_1000_cases": 10.275,
+ "sec_per_case_median": 12.09
+}

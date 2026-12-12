@@ -90,10 +90,13 @@ weighing free-text notes is what the model is for. The hard rules hold for both 
 Before the agent loop, one decision was tested in isolation: given the open shift and client notes, pick
 the best replacement ([`results/comparison.md`](results/comparison.md)).
 
-| | Best pick (dev, 16) | Best pick (test, 48) |
-|---|---|---|
-| Rules, no notes | 37.5% | 43.8% |
-| GPT-OSS 120B | 93.8% | *to run* |
+| | Best pick (dev, 16) | Best pick (test, 48) | "Avoid" notes (test) | Invalid IDs blocked | $ / 1000 |
+|---|---|---|---|---|---|
+| Rules, no notes | 37.5% | 43.8% | 0% (n=17) | 0 | 0 |
+| GPT-OSS 120B (Groq) | 93.8% | **97.9%** | **100%** (n=17) | 3 | $0.53 |
+
+The model followed free-text notes it was never trained on, and the guardrail caught 3 caregiver IDs it
+proposed that were not allowed, so no forbidden caregiver was ever offered.
 
 ## Run it
 

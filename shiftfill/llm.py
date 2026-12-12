@@ -74,19 +74,7 @@ class ChatModel:
         u = u or self.usage
         return (u.tokens_in * self.price_in + u.tokens_out * self.price_out) / 1e6
 
-    def chat_json(self, system: str, user: str, max_tokens: int = 300) -> tuple[dict, Usage]:
-        """Send one request asking for a JSON object. Retries on rate limits and network errors."""
-        payload = {
-            "model": self.model,
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "temperature": 0,
-            "max_tokens": max_tokens,
-            "response_format": {"type": "json_object"},
-        }
-        if self.reasoning:
-            # Reasoning models spend tokens thinking before the answer; keep thinking short and leave room.
-            payload["max_tokens"] = max(max_tokens, 2048)
-            payload["reasoning_effort"] = os.getenv("REASONING_EFFORT", "low")
+    def _post(self, payload: dict) -> tuple[dict, Usage]:
         body = json.dumps(payload).encode()
         req = urllib.request.Request(f"{self.base_url}/chat/completions", data=body, headers={
             "Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}",
@@ -116,6 +104,40 @@ class ChatModel:
         u = Usage(1, data.get("usage", {}).get("prompt_tokens", 0),
                   data.get("usage", {}).get("completion_tokens", 0), time.time() - t0)
         self.usage.add(u)
+        return data, u
+
+    def chat_tools(self, messages: list[dict], tools: list[dict], max_tokens: int = 800) -> tuple[dict, Usage]:
+        """One agent step: the model either calls tools or replies with text.
+        Returns a clean assistant message {role, content, tool_calls?} safe to send back next turn."""
+        payload = {"model": self.model, "messages": messages, "tools": tools, "tool_choice": "auto",
+                   "temperature": 0, "max_tokens": max_tokens}
+        if self.reasoning:
+            payload["max_tokens"] = max(max_tokens, 2048)
+            payload["reasoning_effort"] = os.getenv("REASONING_EFFORT", "low")
+        data, u = self._post(payload)
+        m = data["choices"][0]["message"]
+        msg = {"role": "assistant", "content": m.get("content") or ""}
+        if m.get("tool_calls"):
+            msg["tool_calls"] = [{"id": c["id"], "type": "function",
+                                  "function": {"name": c["function"]["name"],
+                                               "arguments": c["function"].get("arguments") or "{}"}}
+                                 for c in m["tool_calls"]]
+        return msg, u
+
+    def chat_json(self, system: str, user: str, max_tokens: int = 300) -> tuple[dict, Usage]:
+        """Send one request asking for a JSON object. Retries on rate limits and network errors."""
+        payload = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "temperature": 0,
+            "max_tokens": max_tokens,
+            "response_format": {"type": "json_object"},
+        }
+        if self.reasoning:
+            # Reasoning models spend tokens thinking before the answer; keep thinking short and leave room.
+            payload["max_tokens"] = max(max_tokens, 2048)
+            payload["reasoning_effort"] = os.getenv("REASONING_EFFORT", "low")
+        data, u = self._post(payload)
         text = data["choices"][0]["message"].get("content") or ""
         try:
             return json.loads(text), u
@@ -140,6 +162,19 @@ class ScriptedModel:
 
     def cost(self, u=None) -> float:
         return 0.0
+
+    def chat_tools(self, messages, tools, max_tokens: int = 800):
+        self.prompts.append(messages[-1].get("content") or "")
+        u = Usage(1, sum(len(str(m.get("content") or "")) for m in messages) // 4, 20, 0.0)
+        self.usage.add(u)
+        nxt = self.replies.pop(0) if self.replies else {"content": "done"}
+        msg = {"role": "assistant", "content": nxt.get("content", "")}
+        if nxt.get("tool"):
+            calls = nxt["tool"] if isinstance(nxt["tool"], list) else [nxt["tool"]]
+            msg["tool_calls"] = [{"id": f"call_{len(self.prompts)}_{i}", "type": "function",
+                                  "function": {"name": c[0], "arguments": json.dumps(c[1] if len(c) > 1 else {})}}
+                                 for i, c in enumerate(calls)]
+        return msg, u
 
     def chat_json(self, system: str, user: str, max_tokens: int = 300):
         self.prompts.append(user)

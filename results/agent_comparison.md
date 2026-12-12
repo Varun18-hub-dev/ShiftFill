@@ -1,0 +1,4 @@
+| run | cases | correct_outcome_% | filled_% | shift_identified_% | wrong_shift_opened | first_offer_to_best_% | reply_read_accuracy_% | wrong_assignments | rule_violations | offers_per_case | median_minutes_to_fill | model_calls_per_case | usd_per_1000_cases | sec_per_case_median |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| agent_rules__dev | 16 | 75.0 | 68.8 | 100.0 | 0 | 31.2 | 59.5 | 0 | 0 | 3.81 | 44.0 | 0.0 | 0.0 | 0.01 |
+| agent_rules__test | 48 | 50.0 | 43.8 | 97.9 | 1 | 37.5 | 64.2 | 2 | 0 | 4.02 | 44.0 | 0.0 | 0.0 | 0.01 |

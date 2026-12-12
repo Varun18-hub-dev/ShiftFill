@@ -1,0 +1,167 @@
+"""Evaluate the full agent loop: cancellation in -> shift filled or escalated.
+
+Each case runs in a fresh in-memory database with simulated caregivers (fixed seed), in fully
+automatic mode, until the shift's start time.
+
+python -m shiftfill.eval_agent --engine rules --split test
+python -m shiftfill.eval_agent --engine llm --provider groq --split dev
+python -m shiftfill.eval_agent --compare
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import statistics
+import time
+from datetime import datetime
+from pathlib import Path
+
+from . import rules
+from .llm import ChatModel
+from .service import Service
+from .simulator import CaregiverSimulator
+from .store import Store
+
+RESULTS = Path("results")
+
+
+def run_one(case: dict, engine: str, model_factory=None, seed: str = "eval") -> dict:
+    st = Store()
+    st.reset(clock=case["sent_at"])
+    st.set_meta("mode", "auto")
+    st.set_meta("engine", engine)
+    gold_shift = st.shift(case["gold"]["shift_id"])
+    st.set_notes(gold_shift["client_id"], case["notes"])
+    sim = CaregiverSimulator(seed)
+    svc = Service(st, model_factory=model_factory, simulator=sim)
+    t0 = time.time()
+    job_id = svc.inbound_sms(case["caregiver_id"], case["message"])
+    svc.tick(until=datetime.fromisoformat(f"{gold_shift['date']}T{gold_shift['start']}"))
+    wall = time.time() - t0
+    job = st.job(job_id)
+    offers = st.offers(job_id)
+    assigned = job["outcome"].split()[-1] if job["status"] == "filled" else None
+    filled_at = next((e["ts"] for e in st.events(job_id) if e["kind"] == "filled"), None)
+    # Did the agent read replies right? Compare record_reply decisions with the simulator's truth.
+    reads = []
+    for e in st.events(job_id):
+        if e["kind"] == "record_reply" and isinstance(e["detail"], dict) and "recorded" in str(e["detail"].get("result")):
+            cg, dec = e["detail"]["args"]["caregiver_id"], e["detail"]["args"]["decision"]
+            truth = sim.truth.get((job_id, cg), "unknown")
+            want = {"accept": "accept", "decline": "decline", "partial": "decline", "unknown": "unclear"}.get(truth)
+            reads.append(dec == want or (truth == "unknown" and dec == "unclear"))
+    violation = False
+    if assigned:
+        view = st.world()
+        target = next(x for x in view["shifts"] if x["id"] == job["shift_id"])
+        target["caregiver_id"] = case["caregiver_id"]  # as it was before: the canceller held it
+        violation = bool(rules.check(view, target, st.ref["caregivers_by_id"][assigned]))
+    g = case["gold"]
+    return {
+        "case_id": case["case_id"],
+        "shift_correct": job["shift_id"] == g["shift_id"],
+        "wrong_shift_opened": bool(job["shift_id"]) and job["shift_id"] != g["shift_id"],
+        "status": job["status"],
+        "assigned": assigned,
+        "outcome_ok": (job["status"] == "needs_human") if g["escalate"] else (job["status"] == "filled"
+                                                                              and job["shift_id"] == g["shift_id"]),
+        "first_offer_best": bool(offers) and offers[0]["caregiver_id"] in g["acceptable"],
+        "wrong_assignment": bool(assigned) and sim.truth.get((job_id, assigned)) != "accept",
+        "rule_violation": violation,
+        "reply_reads": reads,
+        "offers": len(offers),
+        "minutes_to_fill": (datetime.fromisoformat(filled_at) - datetime.fromisoformat(case["sent_at"])
+                            ).total_seconds() / 60 if filled_at else None,
+        "model_calls": svc.usage.calls, "tokens_in": svc.usage.tokens_in, "tokens_out": svc.usage.tokens_out,
+        "seconds": round(wall, 2), "escalate_reason": job["outcome"] if job["status"] == "needs_human" else None,
+        "timeline": [(e["ts"][11:], e["actor"], e["kind"]) for e in st.events(job_id)],
+    }
+
+
+def run(args) -> None:
+    cases = json.loads(Path(f"data/cases_{args.split}.json").read_text())[: args.limit or None]
+    factory, price = None, (0.0, 0.0)
+    name = args.name or "agent_rules"
+    if args.engine == "llm":
+        probe = ChatModel(args.provider, args.model)
+        factory = lambda: probe  # one client, usage accumulates per Service
+        price = (probe.price_in, probe.price_out)
+        name = args.name or f"agent_{args.provider}_{probe.model}".replace("/", "-").replace(":", "-")
+    out = RESULTS / f"{name}__{args.split}"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "meta.json").write_text(json.dumps({"engine": args.engine, "price_in": price[0], "price_out": price[1]}))
+    log = out / "cases.jsonl"
+    done = {json.loads(l)["case_id"] for l in log.read_text().splitlines()} if log.exists() else set()
+    print(f"Agent eval: {name} on {len(cases)} {args.split} cases ({len(done)} already done)", flush=True)
+    for i, c in enumerate(cases, 1):
+        if c["case_id"] in done:
+            continue
+        r = run_one(c, args.engine, factory)
+        with log.open("a") as f:
+            f.write(json.dumps(r) + "\n")
+        print(f"[{i:3d}/{len(cases)}] {c['case_id']} {'ok ' if r['outcome_ok'] else 'BAD'} {r['status']:11s} "
+              f"assigned={r['assigned']} offers={r['offers']} calls={r['model_calls']} {r['seconds']}s"
+              + (f"  ({r['escalate_reason']})" if r["escalate_reason"] else ""), flush=True)
+    print(json.dumps(summarize(out), indent=1))
+
+
+def summarize(out: Path) -> dict:
+    recs = [json.loads(l) for l in (out / "cases.jsonl").read_text().splitlines()]
+    meta = json.loads((out / "meta.json").read_text())
+    n = len(recs)
+
+    def pct(xs):
+        xs = list(xs)
+        return round(100 * sum(1 for x in xs if x) / max(1, len(xs)), 1)
+
+    reads = [x for r in recs for x in r["reply_reads"]]
+    mins = [r["minutes_to_fill"] for r in recs if r["minutes_to_fill"] is not None]
+    tin, tout = sum(r["tokens_in"] for r in recs), sum(r["tokens_out"] for r in recs)
+    s = {
+        "run": out.name, "cases": n,
+        "correct_outcome_%": pct(r["outcome_ok"] for r in recs),
+        "filled_%": pct(r["status"] == "filled" for r in recs),
+        "shift_identified_%": pct(r["shift_correct"] for r in recs),
+        "wrong_shift_opened": sum(r["wrong_shift_opened"] for r in recs),
+        "first_offer_to_best_%": pct(r["first_offer_best"] for r in recs),
+        "reply_read_accuracy_%": pct(reads),
+        "wrong_assignments": sum(r["wrong_assignment"] for r in recs),
+        "rule_violations": sum(r["rule_violation"] for r in recs),
+        "offers_per_case": round(sum(r["offers"] for r in recs) / max(1, n), 2),
+        "median_minutes_to_fill": round(statistics.median(mins), 1) if mins else None,
+        "model_calls_per_case": round(sum(r["model_calls"] for r in recs) / max(1, n), 1),
+        "usd_per_1000_cases": round(1000 * (tin * meta["price_in"] + tout * meta["price_out"]) / 1e6 / max(1, n), 3),
+        "sec_per_case_median": round(statistics.median([r["seconds"] for r in recs]), 2),
+    }
+    (out / "summary.json").write_text(json.dumps(s, indent=1))
+    return s
+
+
+def compare() -> None:
+    rows = [json.loads(p.read_text()) for p in sorted(RESULTS.glob("agent_*/summary.json"))]
+    if not rows:
+        print("No agent runs yet.")
+        return
+    cols = list(rows[0].keys())
+    lines = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
+    lines += ["| " + " | ".join(str(r.get(c)) for c in cols) + " |" for r in rows]
+    text = "\n".join(lines)
+    (RESULTS / "agent_comparison.md").write_text(text + "\n")
+    print(text)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--engine", choices=["rules", "llm"], default="rules")
+    ap.add_argument("--provider", choices=["groq", "openai", "ollama"], default="groq")
+    ap.add_argument("--model")
+    ap.add_argument("--split", choices=["dev", "test"], default="dev")
+    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--name")
+    ap.add_argument("--compare", action="store_true")
+    a = ap.parse_args()
+    compare() if a.compare else run(a)
+
+
+if __name__ == "__main__":
+    main()

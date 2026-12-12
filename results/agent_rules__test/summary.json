@@ -1,0 +1,17 @@
+{
+ "run": "agent_rules__test",
+ "cases": 48,
+ "correct_outcome_%": 50.0,
+ "filled_%": 43.8,
+ "shift_identified_%": 97.9,
+ "wrong_shift_opened": 1,
+ "first_offer_to_best_%": 37.5,
+ "reply_read_accuracy_%": 64.2,
+ "wrong_assignments": 2,
+ "rule_violations": 0,
+ "offers_per_case": 4.02,
+ "median_minutes_to_fill": 44.0,
+ "model_calls_per_case": 0.0,
+ "usd_per_1000_cases": 0.0,
+ "sec_per_case_median": 0.01
+}

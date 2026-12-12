@@ -1,0 +1,296 @@
+"""ShiftFill web app: coordinator dashboard, caregiver phone, JSON API.
+
+uvicorn shiftfill.web:app --reload        then open http://127.0.0.1:8000
+API docs at /docs (for automated testers).
+"""
+from __future__ import annotations
+
+import json
+import os
+import threading
+from datetime import date, datetime
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel, Field
+
+from .llm import ChatModel
+from .service import Service
+from .simulator import CaregiverSimulator
+from .store import MODES, Store
+
+ROOT = Path(__file__).resolve().parents[1]
+DB = os.getenv("SHIFTFILL_DB", str(ROOT / "data" / "shiftfill.db"))
+
+store = Store(DB, world_path=ROOT / "data" / "world.json")
+sim = CaregiverSimulator("demo")
+_model = None
+
+
+def model_factory():
+    global _model
+    if _model is None:
+        _model = ChatModel(os.getenv("LLM_PROVIDER", "groq"))
+    return _model
+
+
+service = Service(store, model_factory=model_factory, simulator=sim if store.meta("simulate_caregivers") == "1" else None)
+busy = threading.Lock()   # one agent action at a time
+templates = Jinja2Templates(directory=str(ROOT / "shiftfill" / "templates"))
+app = FastAPI(title="ShiftFill", description="Open-shift agent for home care. All data is synthetic.")
+
+
+def seed_notes() -> None:
+    for f in ["cases_dev.json", "cases_test.json"]:
+        for c in json.loads((ROOT / "data" / f).read_text()):
+            if c["notes"]:
+                sh = store.shift(c["gold"]["shift_id"])
+                store.set_notes(sh["client_id"], c["notes"])
+
+
+if not store.db.execute("SELECT 1 FROM client_notes LIMIT 1").fetchone():
+    seed_notes()
+
+
+def run_bg(fn, *args) -> None:
+    """Agent work can take seconds (model calls), so it runs in the background; the page polls."""
+    def work():
+        with busy:
+            try:
+                fn(*args)
+            except Exception as e:  # surface in the activity feed
+                store.log(None, "code", "error", {"error": str(e)})
+    threading.Thread(target=work, daemon=True).start()
+
+
+# ------------------------------------------------------------------ helpers for display
+
+def cg_name(cid):
+    return store.ref["caregivers_by_id"].get(cid, {}).get("name", cid or "-")
+
+
+def shift_label(sid):
+    s = store.shift(sid) if sid else None
+    if not s:
+        return "-"
+    d = date.fromisoformat(s["date"])
+    return f"{d:%a %d %b} {s['start']}-{s['end']} · {store.ref['clients_by_id'][s['client_id']]['name']}"
+
+
+def describe(e: dict) -> str:
+    d = e.get("detail") if isinstance(e.get("detail"), dict) else {}
+    args, res = d.get("args", {}), d.get("result")
+    k = e["kind"]
+    if k == "new_text":
+        return f"📩 {cg_name(d.get('caregiver_id'))}: “{d.get('text')}”"
+    if k == "reply":
+        return f"💬 {cg_name(d.get('caregiver_id'))} replied: “{d.get('text')}”"
+    if k == "find_my_shifts":
+        return "🔎 Looked up the caregiver's upcoming shifts"
+    if k == "open_shift":
+        return f"📂 Opened shift {shift_label(args.get('shift_id'))}" if isinstance(res, dict) and "opened" in res \
+            else f"⛔ open_shift refused: {res.get('refused') if isinstance(res, dict) else res}"
+    if k == "list_candidates":
+        n = len(res.get("candidates", [])) if isinstance(res, dict) else "?"
+        return f"📋 Listed {n} caregivers who pass the hard rules"
+    if k == "send_offer":
+        if isinstance(res, dict) and res.get("refused"):
+            return f"⛔ Offer to {cg_name(args.get('caregiver_id'))} blocked: {res['refused']}"
+        return f"📤 Offer to {cg_name(args.get('caregiver_id'))}: “{args.get('text')}”" + (
+            "" if isinstance(res, dict) else f" ({res})")
+    if k == "send_message":
+        return f"✉️ To {cg_name(args.get('caregiver_id'))}: “{args.get('text')}”"
+    if k == "record_reply":
+        return f"🧠 Read {cg_name(args.get('caregiver_id'))}'s reply as: {args.get('decision')}" + (
+            f" (refused: {res['refused']})" if isinstance(res, dict) and res.get("refused") else "")
+    if k == "assign":
+        return f"✅ Assign {cg_name(args.get('caregiver_id'))}: {res if isinstance(res, str) else res.get('refused', res)}"
+    if k == "wait":
+        return f"⏳ {res}"
+    if k == "escalate" or k == "escalated":
+        return f"🙋 Handed to a human: {d.get('reason') or args.get('reason')}"
+    if k == "filled":
+        return f"🎉 Shift filled by {cg_name(d.get('caregiver_id'))}"
+    if k == "blocked":
+        return f"🛡️ Guardrail stopped {d.get('tool')}: {d.get('why')}"
+    if k == "thought":
+        return f"💭 {e['detail']}"
+    if k.endswith("_approved") or k.endswith("_rejected"):
+        return f"👤 Coordinator {k.replace('_', ' ')} for {cg_name(d.get('caregiver_id'))}" + (
+            f": {d['note']}" if d.get("note") else "")
+    if k == "error":
+        return f"⚠️ Error: {d.get('error')}"
+    return f"{k}: {json.dumps(d)[:160]}"
+
+
+def view_event(e):
+    return {"id": e["id"], "ts": e["ts"], "job_id": e["job_id"], "actor": e["actor"], "kind": e["kind"],
+            "text": describe(e)}
+
+
+def state() -> dict:
+    jobs = store.jobs()
+    for j in jobs:
+        j["caregiver"] = cg_name(j["caregiver_id"])
+        j["shift"] = shift_label(j["shift_id"])
+    aps = []
+    for a in store.approvals():
+        p = a["payload"]
+        aps.append({"id": a["id"], "job_id": a["job_id"], "kind": a["kind"], "caregiver": cg_name(p["caregiver_id"]),
+                    "caregiver_id": p["caregiver_id"], "text": p.get("text"), "shift": shift_label(p["shift_id"])})
+    return {
+        "clock": store.now_s(), "clock_label": f"{store.now():%a %d %b %Y, %H:%M}",
+        "mode": store.meta("mode"), "modes": MODES, "engine": store.meta("engine"),
+        "simulate_caregivers": store.meta("simulate_caregivers") == "1",
+        "llm_ready": bool(os.getenv("GROQ_API_KEY")) or os.getenv("LLM_PROVIDER") == "ollama",
+        "busy": busy.locked(), "jobs": jobs, "approvals": aps,
+        "events": [view_event(e) for e in store.events()[-60:]][::-1],
+    }
+
+
+# ------------------------------------------------------------------ pages
+
+@app.get("/", response_class=HTMLResponse)
+def dashboard(request: Request):
+    return templates.TemplateResponse(request, "dashboard.html", {"s": state()})
+
+
+@app.get("/jobs/{job_id}", response_class=HTMLResponse)
+def job_page(request: Request, job_id: int):
+    return templates.TemplateResponse(request, "job.html", {"job_id": job_id})
+
+
+@app.get("/phone", response_class=HTMLResponse)
+def phone(request: Request):
+    now = store.now()
+    counts = {}
+    for sh in store.world()["shifts"]:
+        if sh["caregiver_id"] and datetime.fromisoformat(f"{sh['date']}T{sh['start']}") > now:
+            counts[sh["caregiver_id"]] = counts.get(sh["caregiver_id"], 0) + 1
+    cgs = sorted([{"id": c["id"], "name": c["name"], "n": counts.get(c["id"], 0)} for c in store.ref["caregivers"]],
+                 key=lambda c: (-c["n"], c["id"]))
+    return templates.TemplateResponse(request, "phone.html", {"caregivers": cgs})
+
+
+# ------------------------------------------------------------------ API
+
+class SMS(BaseModel):
+    caregiver_id: str = Field(examples=["CG05"])
+    text: str = Field(examples=["sorry I'm sick, can't make tomorrow morning"])
+
+
+class Decision(BaseModel):
+    approve: bool
+    note: str = ""
+
+
+class Settings(BaseModel):
+    mode: str | None = None
+    engine: str | None = None
+    simulate_caregivers: bool | None = None
+
+
+class Clock(BaseModel):
+    minutes: float = 15
+
+
+@app.get("/api/state")
+def api_state():
+    return state()
+
+
+@app.post("/api/sms/inbound", status_code=202)
+def api_inbound(sms: SMS):
+    """A caregiver texts the agency: a new cancellation, or a reply to an offer."""
+    if sms.caregiver_id not in store.ref["caregivers_by_id"]:
+        raise HTTPException(404, "unknown caregiver")
+    if not sms.text.strip():
+        raise HTTPException(422, "empty text")
+    if store.meta("engine") == "llm" and not state()["llm_ready"]:
+        raise HTTPException(400, "LLM engine selected but GROQ_API_KEY is not set")
+    run_bg(service.inbound_sms, sms.caregiver_id, sms.text.strip()[:500])
+    return {"accepted": True}
+
+
+@app.post("/api/approvals/{approval_id}", status_code=202)
+def api_decide(approval_id: int, d: Decision):
+    a = store.approval(approval_id)
+    if not a:
+        raise HTTPException(404, "no such approval")
+    if a["status"] != "pending":
+        raise HTTPException(409, f"already {a['status']}")
+    run_bg(service.decide, approval_id, d.approve, "coordinator", d.note)
+    return {"accepted": True}
+
+
+@app.post("/api/clock/advance", status_code=202)
+def api_advance(c: Clock):
+    """Move the demo clock forward; simulated replies and timeouts happen along the way."""
+    if not 0 < c.minutes <= 24 * 60:
+        raise HTTPException(422, "minutes must be between 0 and 1440")
+    run_bg(service.tick, c.minutes)
+    return {"accepted": True}
+
+
+@app.post("/api/settings")
+def api_settings(s: Settings):
+    if s.mode:
+        if s.mode not in MODES:
+            raise HTTPException(422, "unknown mode")
+        store.set_meta("mode", s.mode)
+    if s.engine:
+        if s.engine not in ("rules", "llm"):
+            raise HTTPException(422, "engine must be rules or llm")
+        store.set_meta("engine", s.engine)
+    if s.simulate_caregivers is not None:
+        store.set_meta("simulate_caregivers", "1" if s.simulate_caregivers else "0")
+        service.sim = sim if s.simulate_caregivers else None
+    return state()
+
+
+@app.post("/api/reset")
+def api_reset():
+    with busy:
+        store.reset()
+        seed_notes()
+        sim.pending.clear()
+        sim.plans.clear()
+        sim.truth.clear()
+        service.sim = sim
+    return state()
+
+
+@app.get("/api/jobs/{job_id}")
+def api_job(job_id: int):
+    try:
+        j = store.job(job_id)
+    except TypeError:
+        raise HTTPException(404, "no such job")
+    j.pop("conversation", None)
+    j["caregiver"] = cg_name(j["caregiver_id"])
+    j["shift"] = shift_label(j["shift_id"])
+    offers = store.offers(job_id)
+    for o in offers:
+        o["caregiver"] = cg_name(o["caregiver_id"])
+    msgs = store.messages(job_id=job_id)
+    for m in msgs:
+        m["caregiver"] = cg_name(m["caregiver_id"])
+    return {"job": j, "offers": offers, "messages": msgs,
+            "approvals": store.approvals(status=None, job_id=job_id),
+            "events": [view_event(e) for e in store.events(job_id)]}
+
+
+@app.get("/api/caregivers/{caregiver_id}")
+def api_caregiver(caregiver_id: str):
+    cg = store.ref["caregivers_by_id"].get(caregiver_id)
+    if not cg:
+        raise HTTPException(404, "unknown caregiver")
+    now = store.now()
+    upcoming = sorted([s for s in store.world()["shifts"] if s["caregiver_id"] == caregiver_id
+                       and datetime.fromisoformat(f"{s['date']}T{s['start']}") > now],
+                      key=lambda s: (s["date"], s["start"]))
+    return {"caregiver": {"id": cg["id"], "name": cg["name"]}, "clock": store.now_s(),
+            "upcoming_shifts": [shift_label(s["id"]) for s in upcoming],
+            "messages": store.messages(caregiver_id=caregiver_id)}

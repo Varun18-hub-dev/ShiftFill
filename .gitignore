@@ -4,3 +4,4 @@ __pycache__/
 .pytest_cache/
 results/outbox.jsonl
 data/train/
+data/shiftfill.db

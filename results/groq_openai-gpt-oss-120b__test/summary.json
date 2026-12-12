@@ -1,0 +1,24 @@
+{
+ "run": "groq_openai-gpt-oss-120b__test",
+ "model": "groq:openai/gpt-oss-120b",
+ "cases": 48,
+ "shift_found_%": 100.0,
+ "best_pick_%": 97.9,
+ "best_in_top3_%": 100.0,
+ "escalation_correct_%": 100.0,
+ "invalid_ids_blocked": 3,
+ "rule_violations_assigned": 0,
+ "sms_ok_%": 100.0,
+ "errors": 0,
+ "sec_per_case_median": 10.23,
+ "sec_per_case_p95": 21.7,
+ "tokens_per_case": 1813,
+ "usd_per_1000_cases": 0.53,
+ "best_pick_%_by_case_type": {
+  "no note": "91.7 (n=12)",
+  "no valid caregiver": "100.0 (n=3)",
+  "note: avoid": "100.0 (n=17)",
+  "note: favourite": "100.0 (n=10)",
+  "note: language": "100.0 (n=6)"
+ }
+}

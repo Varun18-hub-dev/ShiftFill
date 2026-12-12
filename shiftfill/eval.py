@@ -170,7 +170,7 @@ def compare() -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--agent", choices=["rules", "llm"], default="rules")
-    ap.add_argument("--provider", choices=["groq", "openai", "ollama"], default="groq")
+    ap.add_argument("--provider", choices=["groq", "deepseek", "openai", "ollama"], default="groq")
     ap.add_argument("--model")
     ap.add_argument("--split", choices=["dev", "test"], default="dev")
     ap.add_argument("--limit", type=int, default=0)

@@ -34,6 +34,8 @@ PRESETS = {
     "groq": ("https://api.groq.com/openai/v1", "openai/gpt-oss-120b", "GROQ_API_KEY", 0.15, 0.60),
     "openai": ("https://api.openai.com/v1", "gpt-4o-mini", "OPENAI_API_KEY", 0.15, 0.60),
     "ollama": ("http://127.0.0.1:11434/v1", "qwen2.5:3b", None, 0.0, 0.0),
+    # DeepSeek peak list price (off-peak is half; cached input is far cheaper), so this overestimates.
+    "deepseek": ("https://api.deepseek.com", "deepseek-flash", "DEEPSEEK_API_KEY", 0.30, 1.20),
 }
 
 
@@ -69,6 +71,11 @@ class ChatModel:
         self.price_in = float(os.getenv("PRICE_IN", p_in))
         self.price_out = float(os.getenv("PRICE_OUT", p_out))
         self.reasoning = "gpt-oss" in self.model
+
+    def _extra(self) -> dict:
+        # DeepSeek thinks by default; with tools that would require sending its reasoning back each turn.
+        # The agent's steps are simple, so thinking is turned off (faster and cheaper).
+        return {"thinking": {"type": "disabled"}} if self.provider == "deepseek" else {}
 
     @property
     def name(self) -> str:
@@ -116,7 +123,7 @@ class ChatModel:
         """One agent step: the model either calls tools or replies with text.
         Returns a clean assistant message {role, content, tool_calls?} safe to send back next turn."""
         payload = {"model": self.model, "messages": messages, "tools": tools, "tool_choice": "auto",
-                   "temperature": 0, "max_tokens": max_tokens}
+                   "temperature": 0, "max_tokens": max_tokens, **self._extra()}
         if self.reasoning:
             payload["max_tokens"] = max(max_tokens, 2048)
             payload["reasoning_effort"] = os.getenv("REASONING_EFFORT", "low")
@@ -138,6 +145,7 @@ class ChatModel:
             "temperature": 0,
             "max_tokens": max_tokens,
             "response_format": {"type": "json_object"},
+            **self._extra(),
         }
         if self.reasoning:
             # Reasoning models spend tokens thinking before the answer; keep thinking short and leave room.

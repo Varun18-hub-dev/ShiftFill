@@ -28,7 +28,7 @@ async function render(){
  if(!modesFilled){document.getElementById('mode').innerHTML=Object.entries(s.modes).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');modesFilled=true}
  document.getElementById('mode').value=s.mode;document.getElementById('engine').value=s.engine;document.getElementById('sim').checked=s.simulate_caregivers;
  document.getElementById('busy').textContent=s.busy?'⚙️ agent working…':'';
- document.getElementById('llmwarn').textContent=(s.engine==='llm'&&!s.llm_ready)?'LLM engine selected but GROQ_API_KEY is not set on the server.':'';
+ document.getElementById('llmwarn').textContent=(s.engine==='llm'&&!s.llm_ready)?'LLM engine selected but the API key is not set on the server (see .env.example).':'';
  document.getElementById('approvals').innerHTML=s.approvals.length?s.approvals.map(a=>`<div class="ap"><b>${a.kind==='offer'?'Send offer':'Assign shift'}</b> to <b>${esc(a.caregiver)}</b> · ${esc(a.shift)} · <a href="/jobs/${a.job_id}">job #${a.job_id}</a>
    ${a.text?`<div class="small mute">“${esc(a.text)}”</div>`:''}
    <div class="row" style="margin-top:6px"><button class="ok" onclick="decide(${a.id},true)">Approve</button><button class="bad" onclick="decide(${a.id},false)">Reject</button><input id="note${a.id}" placeholder="note (optional)" style="flex:1"></div></div>`).join(''):'<div class="empty">Nothing waiting.</div>';

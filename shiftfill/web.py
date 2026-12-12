@@ -130,6 +130,12 @@ def view_event(e):
             "text": describe(e)}
 
 
+def _llm_ready() -> bool:
+    from .llm import PRESETS
+    key_env = PRESETS.get(os.getenv("LLM_PROVIDER", "groq"), PRESETS["groq"])[2]
+    return key_env is None or bool(os.getenv(key_env))
+
+
 def state() -> dict:
     jobs = store.jobs()
     for j in jobs:
@@ -144,7 +150,7 @@ def state() -> dict:
         "clock": store.now_s(), "clock_label": f"{store.now():%a %d %b %Y, %H:%M}",
         "mode": store.meta("mode"), "modes": MODES, "engine": store.meta("engine"),
         "simulate_caregivers": store.meta("simulate_caregivers") == "1",
-        "llm_ready": bool(os.getenv("GROQ_API_KEY")) or os.getenv("LLM_PROVIDER") == "ollama",
+        "llm_ready": _llm_ready(),
         "busy": busy.locked(), "jobs": jobs, "approvals": aps,
         "events": [view_event(e) for e in store.events()[-60:]][::-1],
     }
@@ -209,7 +215,7 @@ def api_inbound(sms: SMS):
     if not sms.text.strip():
         raise HTTPException(422, "empty text")
     if store.meta("engine") == "llm" and not state()["llm_ready"]:
-        raise HTTPException(400, "LLM engine selected but GROQ_API_KEY is not set")
+        raise HTTPException(400, "LLM engine selected but the API key is not set (see .env.example)")
     run_bg(service.inbound_sms, sms.caregiver_id, sms.text.strip()[:500])
     return {"accepted": True}
 

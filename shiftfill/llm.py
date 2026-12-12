@@ -140,3 +140,20 @@ class ScriptedModel:
         u = Usage(1, len(user) // 4, 20, 0.0)
         self.usage.add(u)
         return (self.replies.pop(0) if self.replies else {}), u
+
+
+def list_models(provider: str = "groq") -> list[str]:
+    """Models this key can use (OpenAI-compatible /models endpoint)."""
+    m = ChatModel(provider, "list")
+    req = urllib.request.Request(f"{m.base_url}/models", headers={
+        "Authorization": f"Bearer {m.api_key}", "User-Agent": "shiftfill/0.1", "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        data = json.loads(r.read())
+    return sorted(x["id"] for x in data.get("data", []))
+
+
+if __name__ == "__main__":
+    import sys
+
+    for mid in list_models(sys.argv[1] if len(sys.argv) > 1 else "groq"):
+        print(mid)

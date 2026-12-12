@@ -56,3 +56,22 @@ def test_bad_input_is_rejected():
     if not web.state()["llm_ready"]:
         assert client.post("/api/sms/inbound", json={"caregiver_id": "CG01", "text": "hi"}).status_code == 400
     client.post("/api/settings", json={"engine": "rules"})
+
+
+def test_reset_needs_admin_token_when_set_and_stats_work(monkeypatch):
+    monkeypatch.setattr(web, "ADMIN_TOKEN", "secret")
+    assert client.post("/api/reset").status_code == 403
+    assert client.post("/api/reset", headers={"X-Admin-Token": "secret"}).status_code == 200
+    s = client.get("/api/stats").json()
+    assert s["jobs"] == 0 and "guardrail_blocks" in s
+    assert client.get("/healthz").json() == {"ok": True}
+
+
+def test_texts_are_rate_limited(monkeypatch):
+    monkeypatch.setattr(web, "TEXTS_PER_HOUR_PER_IP", 2)
+    web._hits.clear()
+    codes = [client.post("/api/sms/inbound", json={"caregiver_id": "CG01", "text": "hello"}).status_code
+             for _ in range(3)]
+    wait_idle()
+    assert codes[:2] == [202, 202] and codes[2] == 429
+    web._hits.clear()

@@ -9,7 +9,7 @@
   <label>Autonomy <select id="mode" onchange="set({mode:this.value})"></select></label>
   <label><input type="checkbox" id="sim" onchange="set({simulate_caregivers:this.checked})"> Simulated caregivers reply</label>
   <span id="busy" class="small mute"></span>
-  <button style="margin-left:auto" onclick="if(confirm('Reset all demo data?'))api('/api/reset',{}).then(render)">Reset demo</button>
+  <button style="margin-left:auto" onclick="resetDemo()">Reset demo</button>
 </div><div id="llmwarn" class="small" style="color:var(--bad);margin-top:6px"></div></div>
 <div class="grid">
  <div>
@@ -35,6 +35,7 @@ async function render(){
  document.getElementById('jobs').innerHTML=s.jobs.length?s.jobs.map(j=>`<tr><td><a href="/jobs/${j.id}">#${j.id}</a></td><td><span class="chip ${j.status}">${j.status.replace('_',' ')}</span></td><td>${esc(j.caregiver)}<div class="small mute">“${esc(j.inbound.slice(0,60))}”</div></td><td>${esc(j.shift)}</td><td class="small">${esc(j.outcome||'')}</td></tr>`).join(''):'<tr><td colspan=5 class="empty">No jobs yet. Text a cancellation from the Caregiver phone.</td></tr>';
  document.getElementById('feed').innerHTML=s.events.map(e=>`<li><span class="small mute">${e.ts.slice(11)} ${e.job_id?`<a href="/jobs/${e.job_id}">#${e.job_id}</a>`:''}</span> ${esc(e.text)}</li>`).join('')||'<li class="empty">Quiet.</li>';
 }
+async function resetDemo(){if(!confirm('Reset all demo data for everyone?'))return;const t=prompt('Admin token (leave empty if none):')||'';const r=await fetch('/api/reset',{method:'POST',headers:{'X-Admin-Token':t}});if(!r.ok){alert((await r.json()).detail);return}render()}
 async function adv(m){await api('/api/clock/advance',{minutes:m});setTimeout(render,300)}
 async function set(b){await api('/api/settings',b);render()}
 async function decide(id,ok){await api('/api/approvals/'+id,{approve:ok,note:document.getElementById('note'+id).value});setTimeout(render,300)}

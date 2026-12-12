@@ -11,7 +11,10 @@ import threading
 from datetime import date, datetime
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+import time
+from collections import defaultdict, deque
+
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
@@ -25,6 +28,33 @@ ROOT = Path(__file__).resolve().parents[1]
 DB = os.getenv("SHIFTFILL_DB", str(ROOT / "data" / "shiftfill.db"))
 
 store = Store(DB, world_path=ROOT / "data" / "world.json")
+# Public deployment settings (all optional)
+ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "")                 # required for "Reset demo" when set
+FEEDBACK_URL = os.getenv("FEEDBACK_URL", "")               # e.g. a Google Form, shown in the header
+MAX_LLM_CALLS_PER_DAY = int(os.getenv("MAX_LLM_CALLS_PER_DAY", "1500"))
+TEXTS_PER_HOUR_PER_IP = int(os.getenv("TEXTS_PER_HOUR_PER_IP", "40"))
+if os.getenv("DEFAULT_ENGINE") and not store.meta("engine_set_by_env"):
+    store.set_meta("engine", os.getenv("DEFAULT_ENGINE"))
+    store.set_meta("engine_set_by_env", "1")
+_hits: dict[str, deque] = defaultdict(deque)
+
+
+def rate_limit(request: Request) -> None:
+    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "?")).split(",")[0]
+    q, now = _hits[ip], time.time()
+    while q and now - q[0] > 3600:
+        q.popleft()
+    if len(q) >= TEXTS_PER_HOUR_PER_IP:
+        raise HTTPException(429, "Too many texts from you this hour. Please wait a bit.")
+    q.append(now)
+
+
+def llm_budget_left() -> bool:
+    day = store.now().date().isoformat() + "|" + time.strftime("%Y-%m-%d")
+    if store.meta("llm_day") != day:
+        store.set_meta("llm_day", day)
+        store.set_meta("llm_calls_base", str(service.usage.calls))
+    return service.usage.calls - int(store.meta("llm_calls_base") or 0) < MAX_LLM_CALLS_PER_DAY
 sim = CaregiverSimulator("demo")
 _model = None
 
@@ -39,6 +69,7 @@ def model_factory():
 service = Service(store, model_factory=model_factory, simulator=sim if store.meta("simulate_caregivers") == "1" else None)
 busy = threading.Lock()   # one agent action at a time
 templates = Jinja2Templates(directory=str(ROOT / "shiftfill" / "templates"))
+templates.env.globals["feedback_url"] = FEEDBACK_URL
 app = FastAPI(title="ShiftFill", description="Open-shift agent for home care. All data is synthetic.")
 
 
@@ -204,13 +235,18 @@ class Clock(BaseModel):
     minutes: float = 15
 
 
+@app.get("/healthz")
+def healthz():
+    return {"ok": True}
+
+
 @app.get("/api/state")
 def api_state():
     return state()
 
 
 @app.post("/api/sms/inbound", status_code=202)
-def api_inbound(sms: SMS):
+def api_inbound(sms: SMS, request: Request):
     """A caregiver texts the agency: a new cancellation, or a reply to an offer."""
     if sms.caregiver_id not in store.ref["caregivers_by_id"]:
         raise HTTPException(404, "unknown caregiver")
@@ -218,6 +254,9 @@ def api_inbound(sms: SMS):
         raise HTTPException(422, "empty text")
     if store.meta("engine") == "llm" and not state()["llm_ready"]:
         raise HTTPException(400, "LLM engine selected but the API key is not set (see .env.example)")
+    rate_limit(request)
+    if store.meta("engine") == "llm" and not llm_budget_left():
+        raise HTTPException(429, "Today's AI budget for this demo is used up. Switch the engine to Rules or try tomorrow.")
     run_bg(service.inbound_sms, sms.caregiver_id, sms.text.strip()[:500])
     return {"accepted": True}
 
@@ -259,7 +298,9 @@ def api_settings(s: Settings):
 
 
 @app.post("/api/reset")
-def api_reset():
+def api_reset(x_admin_token: str = Header(default="")):
+    if ADMIN_TOKEN and x_admin_token != ADMIN_TOKEN:
+        raise HTTPException(403, "Only the demo admin can reset everything.")
     with busy:
         store.reset()
         seed_notes()
@@ -268,6 +309,29 @@ def api_reset():
         sim.truth.clear()
         service.sim = sim
     return state()
+
+
+@app.get("/api/stats")
+def api_stats():
+    """Usage numbers for the user-testing report."""
+    db = store.db
+    one = lambda q: db.execute(q).fetchone()[0]
+    jobs = store.jobs()
+    return {
+        "jobs": len(jobs),
+        "filled": sum(j["status"] == "filled" for j in jobs),
+        "handed_to_human": sum(j["status"] == "needs_human" for j in jobs),
+        "in_progress": sum(j["status"] in ("running", "waiting", "approval") for j in jobs),
+        "texts_from_caregivers": one("SELECT COUNT(*) FROM messages WHERE direction='in'"),
+        "texts_sent_by_agent": one("SELECT COUNT(*) FROM messages WHERE direction='out'"),
+        "offers": one("SELECT COUNT(*) FROM offers"),
+        "approvals_approved": one("SELECT COUNT(*) FROM approvals WHERE status='approved'"),
+        "approvals_rejected": one("SELECT COUNT(*) FROM approvals WHERE status='rejected' AND decided_by!='system'"),
+        "guardrail_blocks": one("SELECT COUNT(*) FROM events WHERE actor='guardrail'"),
+        "wrong_shift_reports": one("SELECT COUNT(*) FROM events WHERE kind='escalated' AND detail LIKE '%wrong shift%'"),
+        "errors": one("SELECT COUNT(*) FROM events WHERE kind='error'"),
+        "model_calls": service.usage.calls,
+    }
 
 
 @app.get("/api/jobs/{job_id}")

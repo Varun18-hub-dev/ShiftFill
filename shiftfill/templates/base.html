@@ -33,6 +33,7 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:7px 6px;
 <a href="/" class="{% block nav_dash %}{% endblock %}">Coordinator</a>
 <a href="/phone" class="{% block nav_phone %}{% endblock %}">Caregiver phone</a>
 <a href="/docs">API</a>
+{% if feedback_url %}<a href="{{ feedback_url }}" target="_blank" style="background:#f79009;color:#101828;padding:3px 10px;border-radius:6px;font-weight:600">Give feedback</a>{% endif %}
 <span style="margin-left:auto" class="small" id="clock"></span></header>
 <main>{% block body %}{% endblock %}</main>
 <script>

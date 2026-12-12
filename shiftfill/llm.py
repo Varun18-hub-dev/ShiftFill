@@ -12,6 +12,10 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 
+class QuotaExhausted(RuntimeError):
+    """The provider's daily/long quota is used up. Runs should stop and resume later, not fail cases."""
+
+
 def _load_dotenv(path: str = ".env") -> None:
     """Read KEY=value lines from .env into the environment (without overriding real env vars)."""
     if os.path.exists(path):
@@ -89,8 +93,10 @@ class ChatModel:
                 break
             except urllib.error.HTTPError as e:
                 detail = e.read().decode(errors="replace")[:300]
+                wait = float(e.headers.get("retry-after") or 2 ** attempt * 3)
+                if e.code == 429 and ("per day" in detail or wait > 120):
+                    raise QuotaExhausted(f"Daily limit reached for {self.model}: {detail[:200]}") from e
                 if e.code in (429, 500, 502, 503) and attempt < 5:
-                    wait = float(e.headers.get("retry-after") or 2 ** attempt * 3)
                     print(f"  [{e.code}] waiting {wait:.0f}s and retrying...", flush=True)
                     time.sleep(min(wait, 90))
                     continue

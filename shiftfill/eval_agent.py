@@ -17,7 +17,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import rules
-from .llm import ChatModel
+from .llm import ChatModel, QuotaExhausted
 from .service import Service
 from .simulator import CaregiverSimulator
 from .store import Store
@@ -91,18 +91,27 @@ def run(args) -> None:
     out.mkdir(parents=True, exist_ok=True)
     (out / "meta.json").write_text(json.dumps({"engine": args.engine, "price_in": price[0], "price_out": price[1]}))
     log = out / "cases.jsonl"
+    if log.exists():  # drop cases that only failed because of rate limits, so they run again
+        keep = [l for l in log.read_text().splitlines() if "HTTP 429" not in (json.loads(l).get("escalate_reason") or "")]
+        log.write_text("".join(k + "\n" for k in keep))
     done = {json.loads(l)["case_id"] for l in log.read_text().splitlines()} if log.exists() else set()
     print(f"Agent eval: {name} on {len(cases)} {args.split} cases ({len(done)} already done)", flush=True)
     for i, c in enumerate(cases, 1):
         if c["case_id"] in done:
             continue
-        r = run_one(c, args.engine, factory)
+        try:
+            r = run_one(c, args.engine, factory)
+        except QuotaExhausted as e:
+            print(f"\nStopped: {e}\nFinished cases are saved. Run the same command later and it continues from "
+                  f"{c['case_id']}.", flush=True)
+            break
         with log.open("a") as f:
             f.write(json.dumps(r) + "\n")
         print(f"[{i:3d}/{len(cases)}] {c['case_id']} {'ok ' if r['outcome_ok'] else 'BAD'} {r['status']:11s} "
               f"assigned={r['assigned']} offers={r['offers']} calls={r['model_calls']} {r['seconds']}s"
               + (f"  ({r['escalate_reason']})" if r["escalate_reason"] else ""), flush=True)
-    print(json.dumps(summarize(out), indent=1))
+    if log.exists() and log.read_text().strip():
+        print(json.dumps(summarize(out), indent=1))
 
 
 def summarize(out: Path) -> dict:

@@ -17,7 +17,7 @@ from datetime import date, datetime, timedelta
 
 from . import rules
 from .agent import rules_find_shift
-from .llm import Usage
+from .llm import QuotaExhausted, Usage
 from .store import MODES, Store
 
 MAX_TOTAL_OFFERS = 8
@@ -44,7 +44,9 @@ How to work:
      details), record unclear, then wait
 5. When someone accepted, call assign. If everyone declined or went quiet, offer the next best candidate.
 6. If nobody suitable is left, escalate with a short reason.
-Keep texts short and friendly. Never invent caregiver IDs. After sending offers or messages, always wait."""
+Keep texts short and friendly. Never invent caregiver IDs. After sending offers or messages, always wait.
+
+""" + rules.POLICY
 
 TOOLS = [
     {"type": "function", "function": {"name": "find_my_shifts", "description":
@@ -238,6 +240,11 @@ class Service:
                 self._run_rules(job_id)
         except Stop:
             pass
+        except QuotaExhausted:
+            self.store.log(job_id, "code", "error", {"error": "model quota used up; job paused"})
+            self.store.update_job(job_id, status="waiting",
+                                  wake_at=(self.store.now() + timedelta(minutes=WAIT_DEFAULT_MIN)).isoformat(timespec="minutes"))
+            raise
         except Exception as e:  # never leave a job stuck silently
             self.store.log(job_id, "code", "error", {"error": str(e), "trace": traceback.format_exc()[-600:]})
             try:
@@ -256,7 +263,7 @@ class Service:
             while True:
                 if s.job(job_id)["steps"] >= MAX_MODEL_CALLS:
                     self._escalate(job_id, "step limit reached", actor="code")
-                msg, u = model.chat_tools(conv, TOOLS)
+                msg, u = model.chat_tools(self._pruned(conv), TOOLS)
                 self.usage.add(u)
                 s.update_job(job_id, steps=s.job(job_id)["steps"] + 1)
                 conv.append(msg)
@@ -285,6 +292,17 @@ class Service:
                     raise Stop()
         finally:
             s.update_job(job_id, conversation=conv)
+
+    @staticmethod
+    def _pruned(conv: list[dict], keep_last: int = 8) -> list[dict]:
+        """Send old tool results in short form; the model can call list_candidates again for fresh data."""
+        cut = len(conv) - keep_last
+        out = []
+        for i, m in enumerate(conv):
+            if m["role"] == "tool" and i < cut and len(m["content"]) > 200:
+                m = {**m, "content": m["content"][:160] + ' ..."(older result shortened)"'}
+            out.append(m)
+        return out
 
     # ================================================================ tools (guardrails live here)
 
@@ -350,12 +368,11 @@ class Service:
         status = {o["caregiver_id"]: o["status"] for o in s.offers(job_id)}
         rows = []
         for c in self._allowed(job_id):
-            rows.append({"id": c["id"], "name": c["name"], "worked_with_client": c["worked_with_client"],
-                         "miles": c["miles"], "hours_after": c["hours_after"], "overtime": c["overtime"],
-                         "reliability": c["reliability"], "languages": c["languages"],
-                         "offer_status": status.get(c["id"], "none")})
+            rows.append(f"{c['id']} {c['name']} | knows client: {'yes' if c['worked_with_client'] else 'no'} | "
+                        f"{c['miles']} mi | {c['hours_after']:.0f}h{' OVERTIME' if c['overtime'] else ''} | "
+                        f"rel {c['reliability']:.2f} | {'/'.join(c['languages'])} | offer: {status.get(c['id'], 'none')}")
         return {"shift": _fmt_shift(s, sh), "client_notes": s.notes(sh["client_id"]) or "(none)",
-                "playbook": rules.POLICY, "candidates": rows}
+                "candidates": rows}
 
     def t_send_offer(self, job_id: int, caregiver_id: str, text: str):
         s = self.store

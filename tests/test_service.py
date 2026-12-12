@@ -145,3 +145,22 @@ def test_state_survives_restart(tmp_path):
     st2 = Store(db, world_path=ROOT / "data/world.json")
     assert st2.job(job)["shift_id"] == st.job(job)["shift_id"] is not None
     assert len(st2.events(job)) == len(st.events(job)) > 0
+
+
+def test_shift_labels_say_today_and_tomorrow():
+    st, svc, _ = setup()
+    job = st.create_job(CASE["caregiver_id"], CASE["message"], "llm")
+    out = svc.call_tool(job, "find_my_shifts", {})
+    assert any("(tomorrow)" in x or "(today)" in x for x in out["shifts"]) or len(out["shifts"]) <= 1
+    assert out["now"].split()[0] in ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+
+def test_caregiver_can_flag_wrong_shift_and_a_human_takes_over():
+    st, svc, _ = setup(engine="rules")
+    job = svc.inbound_sms(CASE["caregiver_id"], CASE["message"])
+    ack = [m for m in st.messages(CASE["caregiver_id"]) if m["direction"] == "out"][0]["text"]
+    assert "Reply WRONG" in ack
+    svc.inbound_sms(CASE["caregiver_id"], "WRONG, I meant the other one")
+    j = st.job(job)
+    assert j["status"] == "needs_human" and "wrong shift" in j["outcome"]
+    assert all(o["status"] != "sent" for o in st.offers(job))

@@ -88,7 +88,9 @@ class Stop(Exception):
 
 def _fmt_shift(store: Store, s: dict) -> str:
     d = date.fromisoformat(s["date"])
-    return f"{s['id']}: {d:%A %d %b} {s['start']}-{s['end']} with {store.ref['clients_by_id'][s['client_id']]['name']}"
+    rel = {0: " (today)", 1: " (tomorrow)"}.get((d - store.now().date()).days, "")
+    return (f"{s['id']}: {d:%A %d %b}{rel} {s['start']}-{s['end']} with "
+            f"{store.ref['clients_by_id'][s['client_id']]['name']}")
 
 
 class Service:
@@ -105,6 +107,18 @@ class Service:
         s = self.store
         if caregiver_id not in s.ref["caregivers_by_id"]:
             raise ValueError("unknown caregiver")
+        mine = [j for j in s.jobs() if j["caregiver_id"] == caregiver_id and j["shift_id"]
+                and j["status"] not in ("needs_human",)]
+        if mine and re.match(r"\s*(wrong|that'?s wrong|not that one)\b", text, re.I):
+            job_id = mine[0]["id"]
+            s.add_message(caregiver_id, "in", text, job_id)
+            s.unseen_replies(job_id)
+            s.log(job_id, "caregiver", "reply", {"caregiver_id": caregiver_id, "text": text})
+            try:
+                self._escalate(job_id, "caregiver says the wrong shift was cancelled", actor="code")
+            except Stop:
+                pass
+            return job_id
         job_id = s.active_job_for_offer(caregiver_id)
         if job_id:
             s.add_message(caregiver_id, "in", text, job_id)
@@ -337,7 +351,7 @@ class Service:
         rows = [x for x in s.world()["shifts"] if x["caregiver_id"] == cg
                 and datetime.fromisoformat(f"{x['date']}T{x['start']}") > s.now()]
         rows.sort(key=lambda x: (x["date"], x["start"]))
-        return {"now": s.now_s(), "shifts": [_fmt_shift(s, x) for x in rows]}
+        return {"now": f"{s.now():%A %d %b %Y %H:%M}", "shifts": [_fmt_shift(s, x) for x in rows]}
 
     def t_open_shift(self, job_id: int, shift_id: str):
         s = self.store
@@ -351,7 +365,9 @@ class Service:
             raise ValueError("that shift has already started")
         s.update_shift(shift_id, caregiver_id=None, status="open")
         s.update_job(job_id, shift_id=shift_id)
-        ack = "Thanks for letting us know. We'll find cover, take care."
+        d = date.fromisoformat(sh["date"])
+        ack = (f"Got it: your {d:%a %d %b} {sh['start']}-{sh['end']} shift is cancelled and we'll find cover. "
+               f"Reply WRONG if that's not the shift you meant. Take care!")
         s.add_message(job["caregiver_id"], "out", ack, job_id)
         return {"opened": _fmt_shift(s, sh), "cancelled_by": job["caregiver_id"]}
 

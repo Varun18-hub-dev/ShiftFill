@@ -83,7 +83,10 @@ class ChatModel:
             "response_format": {"type": "json_object"},
         }).encode()
         req = urllib.request.Request(f"{self.base_url}/chat/completions", data=body, headers={
-            "Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}"})
+            "Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}",
+            # Groq's firewall rejects the default "Python-urllib" agent with error 1010.
+            "User-Agent": "shiftfill/0.1 (+https://github.com/Varun18-hub-dev/ShiftFill)",
+            "Accept": "application/json"})
         for attempt in range(6):
             t0 = time.time()
             try:

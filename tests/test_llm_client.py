@@ -12,6 +12,7 @@ class Fake(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         CALLS.append((self.headers.get("Authorization"), body))
+        assert "urllib" not in self.headers.get("User-Agent", "").lower()
         if len(CALLS) == 1:  # first call: rate limited
             self.send_response(429)
             self.send_header("retry-after", "0")

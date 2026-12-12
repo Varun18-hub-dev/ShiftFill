@@ -52,7 +52,7 @@ which plain code can't read.
 | Agent | Shift found | Best pick | Best in top 3 | Escalation | Rule violations | $ / 1000 cases |
 |---|---|---|---|---|---|---|
 | Rules only, no model | 97.9% | 43.8% | 93.8% | 100% | 0 | 0 |
-| Hosted LLM (Groq, Llama 3.3 70B) | *to run* | | | | | |
+| Hosted LLM (Groq, GPT-OSS 120B) | *to run* | | | | | |
 | Fine-tuned small model (Qwen 2.5, local) | *planned* | | | | | |
 
 The rules-only baseline gets every case without a note right and **0% of the "avoid this caregiver" cases**,

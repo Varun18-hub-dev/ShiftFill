@@ -27,7 +27,7 @@ _load_dotenv()
 PRESETS = {
     # name: (base_url, default model, env var holding the key, $ per 1M input tokens, $ per 1M output tokens)
     # Prices are list prices used only to estimate cost; set PRICE_IN / PRICE_OUT to override.
-    "groq": ("https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", "GROQ_API_KEY", 0.59, 0.79),
+    "groq": ("https://api.groq.com/openai/v1", "openai/gpt-oss-120b", "GROQ_API_KEY", 0.15, 0.60),
     "openai": ("https://api.openai.com/v1", "gpt-4o-mini", "OPENAI_API_KEY", 0.15, 0.60),
     "ollama": ("http://127.0.0.1:11434/v1", "qwen2.5:3b", None, 0.0, 0.0),
 }
@@ -64,6 +64,7 @@ class ChatModel:
             raise SystemExit(f"Set {key_env} (see .env.example).")
         self.price_in = float(os.getenv("PRICE_IN", p_in))
         self.price_out = float(os.getenv("PRICE_OUT", p_out))
+        self.reasoning = "gpt-oss" in self.model
 
     @property
     def name(self) -> str:
@@ -75,13 +76,18 @@ class ChatModel:
 
     def chat_json(self, system: str, user: str, max_tokens: int = 300) -> tuple[dict, Usage]:
         """Send one request asking for a JSON object. Retries on rate limits and network errors."""
-        body = json.dumps({
+        payload = {
             "model": self.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "temperature": 0,
             "max_tokens": max_tokens,
             "response_format": {"type": "json_object"},
-        }).encode()
+        }
+        if self.reasoning:
+            # Reasoning models spend tokens thinking before the answer; keep thinking short and leave room.
+            payload["max_tokens"] = max(max_tokens, 2048)
+            payload["reasoning_effort"] = os.getenv("REASONING_EFFORT", "low")
+        body = json.dumps(payload).encode()
         req = urllib.request.Request(f"{self.base_url}/chat/completions", data=body, headers={
             "Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}",
             # Groq's firewall rejects the default "Python-urllib" agent with error 1010.
@@ -110,7 +116,7 @@ class ChatModel:
         u = Usage(1, data.get("usage", {}).get("prompt_tokens", 0),
                   data.get("usage", {}).get("completion_tokens", 0), time.time() - t0)
         self.usage.add(u)
-        text = data["choices"][0]["message"]["content"] or ""
+        text = data["choices"][0]["message"].get("content") or ""
         try:
             return json.loads(text), u
         except json.JSONDecodeError:

@@ -32,7 +32,7 @@ with st.sidebar:
     engine = st.radio("Who decides?", ["Rules only (no model)", "Groq (hosted LLM)", "Ollama (local model)"])
     model_name = None
     if engine.startswith("Groq"):
-        model_name = st.text_input("Model", "llama-3.3-70b-versatile")
+        model_name = st.text_input("Model", "openai/gpt-oss-120b")
     elif engine.startswith("Ollama"):
         model_name = st.text_input("Model", "qwen2.5:3b")
     st.divider()

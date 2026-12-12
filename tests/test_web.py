@@ -2,6 +2,7 @@ import os
 import time
 
 os.environ["SHIFTFILL_DB"] = ":memory:"
+os.environ["SHIFTFILL_TICKER"] = "0"
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -92,3 +93,8 @@ def test_unclear_text_gets_a_reply_and_one_handover_line(monkeypatch):
     texts = [e["text"] for e in client.get("/api/state").json()["events"]]
     assert sum("Handed to a human" in t for t in texts) == 1
     client.post("/api/settings", json={"engine": "rules"})
+
+
+def test_clock_speed_setting():
+    assert client.post("/api/settings", json={"clock_speed": "10"}).json()["clock_speed"] == "10"
+    assert client.post("/api/settings", json={"clock_speed": "999"}).status_code == 422

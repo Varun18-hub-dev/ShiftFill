@@ -105,6 +105,23 @@ class CaregiverSimulator:
         self.truth[(job_id, cg_id)] = intent
         self.pending.append((now + timedelta(minutes=3), cg_id, job_id, text))
 
+    def dump(self) -> str:
+        import json
+        return json.dumps({
+            "pending": [[d.isoformat(), cg, job, text] for d, cg, job, text in self.pending],
+            "plans": [[j, cg, p] for (j, cg), p in self.plans.items()],
+            "truth": [[j, cg, t] for (j, cg), t in self.truth.items()],
+        })
+
+    def load(self, raw: str) -> None:
+        import json
+        if not raw:
+            return
+        d = json.loads(raw)
+        self.pending = [(datetime.fromisoformat(a), cg, job, text) for a, cg, job, text in d["pending"]]
+        self.plans = {(j, cg): p for j, cg, p in d["plans"]}
+        self.truth = {(j, cg): t for j, cg, t in d["truth"]}
+
     def next_due(self) -> datetime | None:
         return min((p[0] for p in self.pending), default=None)
 

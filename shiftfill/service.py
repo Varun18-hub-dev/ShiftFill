@@ -95,11 +95,18 @@ def _fmt_shift(store: Store, s: dict) -> str:
 
 
 class Service:
-    def __init__(self, store: Store, model_factory=None, simulator=None):
+    def __init__(self, store: Store, model_factory=None, simulator=None, persist_sim: bool = False):
         self.store = store
         self.model_factory = model_factory   # () -> chat model, used when engine == "llm"
         self.sim = simulator                 # CaregiverSimulator or None (real people reply)
         self.usage = Usage()
+        self.persist_sim = persist_sim       # web app: keep queued simulated replies across restarts
+        if persist_sim and simulator is not None:
+            simulator.load(store.meta("sim_state"))
+
+    def save_sim(self) -> None:
+        if self.persist_sim and self.sim is not None:
+            self.store.set_meta("sim_state", self.sim.dump())
 
     # ================================================================ events in
 
@@ -184,7 +191,10 @@ class Service:
     def _process_due(self) -> None:
         s = self.store
         if self.sim:
-            for cg, job_id, text in self.sim.due(s.now()):
+            due = self.sim.due(s.now())
+            if due:
+                self.save_sim()
+            for cg, job_id, text in due:
                 if s.active_job_for_offer(cg) == job_id:
                     self.inbound_sms(cg, text)
         for j in s.jobs("waiting"):
@@ -449,6 +459,7 @@ class Service:
         s.add_message(offer["caregiver_id"], "out", offer["text"], job_id)
         if self.sim:
             self.sim.on_offer(s.world(), s.shift(offer["shift_id"]), offer["caregiver_id"], job_id, s.now())
+            self.save_sim()
 
     def t_send_message(self, job_id: int, caregiver_id: str, text: str):
         s = self.store
@@ -460,6 +471,7 @@ class Service:
         s.add_message(caregiver_id, "out", text, job_id)
         if self.sim:
             self.sim.on_agent_message(caregiver_id, job_id, s.now())
+            self.save_sim()
         return {"sent": True}
 
     def t_record_reply(self, job_id: int, caregiver_id: str, decision: str):

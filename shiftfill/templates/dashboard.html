@@ -1,8 +1,9 @@
 {% extends "base.html" %}{% block nav_dash %}on{% endblock %}
 {% block body %}
-<div class="banner">Demo agency with fake data (week of 11 Jan 2027). Open <a href="/phone" target="_blank">Caregiver phone</a> to text a cancellation as a caregiver, then watch the agent work here.</div>
+<div class="banner">Demo agency with fake data (week of 11 Jan 2027). Open <a href="/phone" target="_blank">Caregiver phone</a> to text a cancellation as a caregiver, then watch the agent work here. The demo clock runs on its own (speed below), so replies and timeouts happen as it moves.</div>
 <div class="card"><div class="row">
   <b>Clock:</b> <span id="clk"></span>
+  <select id="speed" onchange="set({clock_speed:this.value})" title="How fast the demo clock runs"></select>
   <button onclick="adv(5)">+5 min</button><button onclick="adv(15)">+15 min</button><button onclick="adv(60)">+1 hour</button>
   <span style="width:20px"></span>
   <label>Engine <select id="engine" onchange="set({engine:this.value})"><option value="rules">Rules (no model)</option><option value="llm">LLM agent</option></select></label>
@@ -21,12 +22,13 @@
 {% endblock %}
 {% block script %}
 <script>
-let modesFilled=false;
+let modesFilled=false,speedsFilled=false;
 async function render(){
  const s=await api('/api/state');
  document.getElementById('clk').textContent=s.clock_label;document.getElementById('clock').textContent=s.clock_label;
  if(!modesFilled){document.getElementById('mode').innerHTML=Object.entries(s.modes).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');modesFilled=true}
- document.getElementById('mode').value=s.mode;document.getElementById('engine').value=s.engine;document.getElementById('sim').checked=s.simulate_caregivers;
+ if(!speedsFilled){document.getElementById('speed').innerHTML=Object.entries(s.clock_speeds).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');speedsFilled=true}
+ document.getElementById('speed').value=s.clock_speed;document.getElementById('mode').value=s.mode;document.getElementById('engine').value=s.engine;document.getElementById('sim').checked=s.simulate_caregivers;
  document.getElementById('busy').textContent=s.busy?'⚙️ agent working…':'';
  document.getElementById('llmwarn').textContent=(s.engine==='llm'&&!s.llm_ready)?'LLM engine selected but the API key is not set on the server (see .env.example).':'';
  document.getElementById('approvals').innerHTML=s.approvals.length?s.approvals.map(a=>`<div class="ap"><b>${a.kind==='offer'?'Send offer':'Assign shift'}</b> to <b>${esc(a.caregiver)}</b> · ${esc(a.shift)} · <a href="/jobs/${a.job_id}">job #${a.job_id}</a>

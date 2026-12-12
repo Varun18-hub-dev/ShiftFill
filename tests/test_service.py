@@ -178,3 +178,19 @@ def test_silent_offer_expires_and_agent_is_told():
     svc.tick(minutes=65)
     assert st.offer_for(job, cg)["status"] == "expired"
     assert any("expired" in p for p in model.prompts)
+
+
+def test_simulated_replies_survive_a_restart(tmp_path):
+    db = tmp_path / "s.db"
+    st = Store(db, world_path=ROOT / "data/world.json")
+    st.reset(clock=CASE["sent_at"])
+    st.set_meta("mode", "auto")
+    svc = Service(st, simulator=CaregiverSimulator("r"), persist_sim=True)
+    job = svc.inbound_sms(CASE["caregiver_id"], CASE["message"])
+    pending = len(svc.sim.pending)
+    st2 = Store(db, world_path=ROOT / "data/world.json")  # "restart"
+    svc2 = Service(st2, simulator=CaregiverSimulator("r"), persist_sim=True)
+    assert len(svc2.sim.pending) == pending
+    sh = st2.shift(st2.job(job)["shift_id"])
+    svc2.tick(until=datetime.fromisoformat(f"{sh['date']}T{sh['start']}"))
+    assert st2.job(job)["status"] in ("filled", "needs_human")

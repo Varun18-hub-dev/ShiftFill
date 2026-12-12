@@ -66,7 +66,34 @@ def model_factory():
     return _model
 
 
-service = Service(store, model_factory=model_factory, simulator=sim if store.meta("simulate_caregivers") == "1" else None)
+service = Service(store, model_factory=model_factory,
+                  simulator=sim if store.meta("simulate_caregivers") == "1" else None, persist_sim=True)
+if store.meta("simulate_caregivers") != "1":
+    sim.load(store.meta("sim_state"))
+CLOCK_SPEEDS = {"0": "Paused (use the buttons)", "1": "Real time", "10": "10x (1 min = 10 demo min)",
+                "30": "30x (1 min = 30 demo min)"}
+if not store.meta("clock_speed"):
+    store.set_meta("clock_speed", os.getenv("CLOCK_SPEED", "10"))
+TICK_SECONDS = 5
+
+
+def _ticker() -> None:
+    """Moves the demo clock on its own, so replies and timeouts happen without pressing buttons."""
+    while True:
+        time.sleep(TICK_SECONDS)
+        speed = float(store.meta("clock_speed") or 0)
+        if speed <= 0 or not busy.acquire(blocking=False):
+            continue
+        try:
+            service.tick(minutes=TICK_SECONDS * speed / 60)
+        except Exception as e:
+            store.log(None, "code", "error", {"error": f"clock: {e}"})
+        finally:
+            busy.release()
+
+
+if os.getenv("SHIFTFILL_TICKER", "1") == "1":
+    threading.Thread(target=_ticker, daemon=True).start()
 busy = threading.Lock()   # one agent action at a time
 templates = Jinja2Templates(directory=str(ROOT / "shiftfill" / "templates"))
 templates.env.globals["feedback_url"] = FEEDBACK_URL
@@ -149,7 +176,7 @@ def describe(e: dict) -> str:
     if k == "blocked":
         return f"🛡️ Guardrail stopped {d.get('tool')}: {d.get('why')}"
     if k == "thought":
-        return f"💭 {e['detail']}"
+        return "💭 " + str(e["detail"]).replace("**", "").replace("__", "")
     if k.endswith("_approved") or k.endswith("_rejected"):
         return f"👤 Coordinator {k.replace('_', ' ')} for {cg_name(d.get('caregiver_id'))}" + (
             f": {d['note']}" if d.get("note") else "")
@@ -188,6 +215,7 @@ def state() -> dict:
     return {
         "clock": store.now_s(), "clock_label": f"{store.now():%a %d %b %Y, %H:%M}",
         "mode": store.meta("mode"), "modes": MODES, "engine": store.meta("engine"),
+        "clock_speed": store.meta("clock_speed"), "clock_speeds": CLOCK_SPEEDS,
         "simulate_caregivers": store.meta("simulate_caregivers") == "1",
         "llm_ready": _llm_ready(),
         "busy": busy.locked(), "jobs": jobs, "approvals": aps,
@@ -232,6 +260,7 @@ class Decision(BaseModel):
 
 
 class Settings(BaseModel):
+    clock_speed: str | None = None
     mode: str | None = None
     engine: str | None = None
     simulate_caregivers: bool | None = None
@@ -289,6 +318,10 @@ def api_advance(c: Clock):
 
 @app.post("/api/settings")
 def api_settings(s: Settings):
+    if s.clock_speed is not None:
+        if s.clock_speed not in CLOCK_SPEEDS:
+            raise HTTPException(422, "unknown clock speed")
+        store.set_meta("clock_speed", s.clock_speed)
     if s.mode:
         if s.mode not in MODES:
             raise HTTPException(422, "unknown mode")
@@ -308,12 +341,15 @@ def api_reset(x_admin_token: str = Header(default="")):
     if ADMIN_TOKEN and x_admin_token != ADMIN_TOKEN:
         raise HTTPException(403, "Only the demo admin can reset everything.")
     with busy:
+        speed = store.meta("clock_speed")
         store.reset()
+        store.set_meta("clock_speed", speed or "10")
         seed_notes()
         sim.pending.clear()
         sim.plans.clear()
         sim.truth.clear()
         service.sim = sim
+        service.save_sim()
     return state()
 
 

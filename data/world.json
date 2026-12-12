@@ -1,0 +1,2247 @@
+{
+ "week_start": "2027-01-11",
+ "caregivers": [
+  {
+   "id": "CG01",
+   "name": "Aisha Lee",
+   "gender": "F",
+   "skills": [
+    "parkinsons"
+   ],
+   "languages": [
+    "English"
+   ],
+   "pet_allergy": true,
+   "max_weekly_hours": 44,
+   "reliability": 0.83,
+   "lat": 32.7842,
+   "lon": -97.059
+  },
+  {
+   "id": "CG02",
+   "name": "Linh Williams",
+   "gender": "F",
+   "skills": [
+    "parkinsons"
+   ],
+   "languages": [
+    "English",
+    "Tagalog"
+   ],
+   "pet_allergy": true,
+   "max_weekly_hours": 28,
+   "reliability": 0.93,
+   "lat": 32.8265,
+   "lon": -97.0454
+  },
+  {
+   "id": "CG03",
+   "name": "Priya Williams",
+   "gender": "F",
+   "skills": [
+    "hoyer_lift",
+    "wound_care"
+   ],
+   "languages": [
+    "English",
+    "Vietnamese"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 44,
+   "reliability": 0.87,
+   "lat": 32.957,
+   "lon": -96.9788
+  },
+  {
+   "id": "CG04",
+   "name": "Isabel Chen",
+   "gender": "F",
+   "skills": [
+    "dementia",
+    "hoyer_lift",
+    "wound_care"
+   ],
+   "languages": [
+    "English",
+    "Spanish"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 40,
+   "reliability": 0.95,
+   "lat": 32.7607,
+   "lon": -96.5629
+  },
+  {
+   "id": "CG05",
+   "name": "Fatima Lopez",
+   "gender": "F",
+   "skills": [
+    "dementia"
+   ],
+   "languages": [
+    "English"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 44,
+   "reliability": 0.9,
+   "lat": 32.6923,
+   "lon": -96.8287
+  },
+  {
+   "id": "CG06",
+   "name": "Linh Patel",
+   "gender": "F",
+   "skills": [
+    "diabetes_care"
+   ],
+   "languages": [
+    "English"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 40,
+   "reliability": 0.89,
+   "lat": 33.0387,
+   "lon": -97.0365
+  },
+  {
+   "id": "CG07",
+   "name": "Tanya Tran",
+   "gender": "F",
+   "skills": [
+    "dementia",
+    "parkinsons",
+    "wound_care"
+   ],
+   "languages": [
+    "English"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 32,
+   "reliability": 0.9,
+   "lat": 32.8719,
+   "lon": -97.046
+  },
+  {
+   "id": "CG08",
+   "name": "Ben Martinez",
+   "gender": "M",
+   "skills": [
+    "dementia",
+    "diabetes_care",
+    "hoyer_lift"
+   ],
+   "languages": [
+    "English"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 44,
+   "reliability": 0.84,
+   "lat": 32.533,
+   "lon": -96.6498
+  },
+  {
+   "id": "CG09",
+   "name": "Fatima Lee",
+   "gender": "F",
+   "skills": [
+    "hoyer_lift"
+   ],
+   "languages": [
+    "English",
+    "Tagalog"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 44,
+   "reliability": 0.87,
+   "lat": 32.5767,
+   "lon": -96.8389
+  },
+  {
+   "id": "CG10",
+   "name": "Nia Davis",
+   "gender": "F",
+   "skills": [
+    "hoyer_lift",
+    "parkinsons"
+   ],
+   "languages": [
+    "English"
+   ],
+   "pet_allergy": true,
+   "max_weekly_hours": 28,
+   "reliability": 0.86,
+   "lat": 32.6307,
+   "lon": -96.8084
+  },
+  {
+   "id": "CG11",
+   "name": "Joy Martinez",
+   "gender": "F",
+   "skills": [
+    "dementia",
+    "diabetes_care",
+    "parkinsons"
+   ],
+   "languages": [
+    "English",
+    "Tagalog"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 44,
+   "reliability": 0.98,
+   "lat": 32.8668,
+   "lon": -96.6657
+  },
+  {
+   "id": "CG12",
+   "name": "Ruth Moore",
+   "gender": "F",
+   "skills": [
+    "dementia",
+    "wound_care"
+   ],
+   "languages": [
+    "English",
+    "Tagalog"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 24,
+   "reliability": 0.85,
+   "lat": 33.0514,
+   "lon": -96.8332
+  },
+  {
+   "id": "CG13",
+   "name": "Olivia Nguyen",
+   "gender": "F",
+   "skills": [
+    "dementia",
+    "diabetes_care",
+    "wound_care"
+   ],
+   "languages": [
+    "English",
+    "Vietnamese"
+   ],
+   "pet_allergy": true,
+   "max_weekly_hours": 28,
+   "reliability": 0.92,
+   "lat": 32.5832,
+   "lon": -96.9387
+  },
+  {
+   "id": "CG14",
+   "name": "Carmen Reyes",
+   "gender": "F",
+   "skills": [
+    "parkinsons",
+    "wound_care"
+   ],
+   "languages": [
+    "English",
+    "Tagalog"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 28,
+   "reliability": 0.84,
+   "lat": 32.6919,
+   "lon": -96.9317
+  },
+  {
+   "id": "CG15",
+   "name": "Luis Kim",
+   "gender": "M",
+   "skills": [
+    "parkinsons"
+   ],
+   "languages": [
+    "English",
+    "Mandarin"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 44,
+   "reliability": 0.87,
+   "lat": 32.86,
+   "lon": -97.029
+  },
+  {
+   "id": "CG16",
+   "name": "Paul Davis",
+   "gender": "M",
+   "skills": [
+    "diabetes_care",
+    "hoyer_lift"
+   ],
+   "languages": [
+    "English"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 44,
+   "reliability": 0.96,
+   "lat": 33.0516,
+   "lon": -96.6025
+  },
+  {
+   "id": "CG17",
+   "name": "Kevin Williams",
+   "gender": "M",
+   "skills": [
+    "dementia",
+    "parkinsons"
+   ],
+   "languages": [
+    "English",
+    "Tagalog"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 40,
+   "reliability": 0.86,
+   "lat": 32.8878,
+   "lon": -96.5444
+  },
+  {
+   "id": "CG18",
+   "name": "Carmen Davis",
+   "gender": "F",
+   "skills": [
+    "wound_care"
+   ],
+   "languages": [
+    "English",
+    "Spanish"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 28,
+   "reliability": 0.9,
+   "lat": 33.0517,
+   "lon": -96.7383
+  },
+  {
+   "id": "CG19",
+   "name": "Isabel Davis",
+   "gender": "F",
+   "skills": [
+    "dementia"
+   ],
+   "languages": [
+    "English"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 48,
+   "reliability": 0.95,
+   "lat": 32.7677,
+   "lon": -96.98
+  },
+  {
+   "id": "CG20",
+   "name": "Tom Smith",
+   "gender": "M",
+   "skills": [
+    "hoyer_lift",
+    "parkinsons",
+    "wound_care"
+   ],
+   "languages": [
+    "English"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 24,
+   "reliability": 0.94,
+   "lat": 32.5952,
+   "lon": -97.0089
+  },
+  {
+   "id": "CG21",
+   "name": "Sofia Lewis",
+   "gender": "F",
+   "skills": [
+    "diabetes_care",
+    "hoyer_lift",
+    "parkinsons"
+   ],
+   "languages": [
+    "English",
+    "Tagalog"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 24,
+   "reliability": 0.82,
+   "lat": 33.0437,
+   "lon": -96.7162
+  },
+  {
+   "id": "CG22",
+   "name": "Aisha Hernandez",
+   "gender": "F",
+   "skills": [
+    "hoyer_lift"
+   ],
+   "languages": [
+    "English"
+   ],
+   "pet_allergy": true,
+   "max_weekly_hours": 28,
+   "reliability": 0.87,
+   "lat": 32.6347,
+   "lon": -96.7516
+  },
+  {
+   "id": "CG23",
+   "name": "Nia Johnson",
+   "gender": "F",
+   "skills": [
+    "parkinsons",
+    "wound_care"
+   ],
+   "languages": [
+    "English",
+    "Mandarin"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 44,
+   "reliability": 0.84,
+   "lat": 32.585,
+   "lon": -96.7941
+  },
+  {
+   "id": "CG24",
+   "name": "Luis Clark",
+   "gender": "M",
+   "skills": [
+    "hoyer_lift"
+   ],
+   "languages": [
+    "English",
+    "Vietnamese"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 48,
+   "reliability": 0.84,
+   "lat": 32.5346,
+   "lon": -96.6979
+  },
+  {
+   "id": "CG25",
+   "name": "Ana Patel",
+   "gender": "F",
+   "skills": [
+    "hoyer_lift"
+   ],
+   "languages": [
+    "English"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 24,
+   "reliability": 0.95,
+   "lat": 32.7843,
+   "lon": -96.7654
+  },
+  {
+   "id": "CG26",
+   "name": "Minh Wilson",
+   "gender": "M",
+   "skills": [
+    "diabetes_care",
+    "parkinsons",
+    "wound_care"
+   ],
+   "languages": [
+    "English",
+    "Vietnamese"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 40,
+   "reliability": 0.91,
+   "lat": 32.6387,
+   "lon": -96.787
+  },
+  {
+   "id": "CG27",
+   "name": "Marco Moore",
+   "gender": "M",
+   "skills": [
+    "wound_care"
+   ],
+   "languages": [
+    "English"
+   ],
+   "pet_allergy": true,
+   "max_weekly_hours": 24,
+   "reliability": 0.89,
+   "lat": 32.6769,
+   "lon": -96.7042
+  },
+  {
+   "id": "CG28",
+   "name": "Mei Young",
+   "gender": "F",
+   "skills": [
+    "diabetes_care"
+   ],
+   "languages": [
+    "English",
+    "Spanish"
+   ],
+   "pet_allergy": true,
+   "max_weekly_hours": 28,
+   "reliability": 0.98,
+   "lat": 32.623,
+   "lon": -96.5466
+  },
+  {
+   "id": "CG29",
+   "name": "Ana Lopez",
+   "gender": "F",
+   "skills": [
+    "hoyer_lift"
+   ],
+   "languages": [
+    "English"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 44,
+   "reliability": 0.89,
+   "lat": 32.7359,
+   "lon": -96.8803
+  },
+  {
+   "id": "CG30",
+   "name": "Carmen Garcia",
+   "gender": "F",
+   "skills": [
+    "dementia",
+    "wound_care"
+   ],
+   "languages": [
+    "English",
+    "Tagalog"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 44,
+   "reliability": 0.87,
+   "lat": 33.038,
+   "lon": -97.0168
+  },
+  {
+   "id": "CG31",
+   "name": "Samuel Patel",
+   "gender": "M",
+   "skills": [
+    "hoyer_lift"
+   ],
+   "languages": [
+    "English",
+    "Mandarin"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 28,
+   "reliability": 0.96,
+   "lat": 32.9758,
+   "lon": -96.7015
+  },
+  {
+   "id": "CG32",
+   "name": "Kevin Johnson",
+   "gender": "M",
+   "skills": [
+    "diabetes_care",
+    "parkinsons",
+    "wound_care"
+   ],
+   "languages": [
+    "English"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 32,
+   "reliability": 0.83,
+   "lat": 32.8854,
+   "lon": -96.8418
+  },
+  {
+   "id": "CG33",
+   "name": "Maria Lewis",
+   "gender": "F",
+   "skills": [
+    "parkinsons"
+   ],
+   "languages": [
+    "English",
+    "Mandarin"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 24,
+   "reliability": 0.86,
+   "lat": 32.5681,
+   "lon": -97.0735
+  },
+  {
+   "id": "CG34",
+   "name": "Jose Brown",
+   "gender": "M",
+   "skills": [
+    "parkinsons"
+   ],
+   "languages": [
+    "English"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 24,
+   "reliability": 0.98,
+   "lat": 32.6467,
+   "lon": -96.9786
+  },
+  {
+   "id": "CG35",
+   "name": "Andre Kim",
+   "gender": "M",
+   "skills": [
+    "hoyer_lift",
+    "wound_care"
+   ],
+   "languages": [
+    "English"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 24,
+   "reliability": 0.99,
+   "lat": 32.5207,
+   "lon": -97.0697
+  },
+  {
+   "id": "CG36",
+   "name": "Mei Kim",
+   "gender": "F",
+   "skills": [
+    "dementia",
+    "wound_care"
+   ],
+   "languages": [
+    "English"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 44,
+   "reliability": 0.96,
+   "lat": 32.7201,
+   "lon": -96.7963
+  },
+  {
+   "id": "CG37",
+   "name": "Fatima Tran",
+   "gender": "F",
+   "skills": [
+    "dementia",
+    "diabetes_care"
+   ],
+   "languages": [
+    "English",
+    "Vietnamese"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 24,
+   "reliability": 0.83,
+   "lat": 32.9149,
+   "lon": -96.9369
+  },
+  {
+   "id": "CG38",
+   "name": "Linh Young",
+   "gender": "F",
+   "skills": [
+    "diabetes_care",
+    "hoyer_lift",
+    "parkinsons"
+   ],
+   "languages": [
+    "English"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 40,
+   "reliability": 0.85,
+   "lat": 32.6507,
+   "lon": -97.078
+  },
+  {
+   "id": "CG39",
+   "name": "Tanya Moore",
+   "gender": "F",
+   "skills": [
+    "diabetes_care",
+    "hoyer_lift"
+   ],
+   "languages": [
+    "English",
+    "Spanish"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 32,
+   "reliability": 0.88,
+   "lat": 32.7658,
+   "lon": -96.7985
+  },
+  {
+   "id": "CG40",
+   "name": "Lena Garcia",
+   "gender": "F",
+   "skills": [
+    "wound_care"
+   ],
+   "languages": [
+    "English",
+    "Spanish"
+   ],
+   "pet_allergy": false,
+   "max_weekly_hours": 40,
+   "reliability": 0.82,
+   "lat": 32.6704,
+   "lon": -96.9496
+  }
+ ],
+ "clients": [
+  {
+   "id": "CL01",
+   "name": "Ms. Anderson",
+   "needs": [
+    "parkinsons"
+   ],
+   "gender_required": null,
+   "has_pets": false,
+   "blocked": [
+    "CG09",
+    "CG36"
+   ],
+   "past_caregivers": [
+    "CG14",
+    "CG26",
+    "CG40",
+    "CG30",
+    "CG12"
+   ],
+   "lat": 32.7105,
+   "lon": -96.6061
+  },
+  {
+   "id": "CL02",
+   "name": "Ms. Thompson",
+   "needs": [
+    "dementia"
+   ],
+   "gender_required": "F",
+   "has_pets": false,
+   "blocked": [],
+   "past_caregivers": [
+    "CG05",
+    "CG04",
+    "CG31",
+    "CG26",
+    "CG07"
+   ],
+   "lat": 32.866,
+   "lon": -96.7948
+  },
+  {
+   "id": "CL03",
+   "name": "Ms. White",
+   "needs": [
+    "parkinsons"
+   ],
+   "gender_required": null,
+   "has_pets": false,
+   "blocked": [],
+   "past_caregivers": [
+    "CG21",
+    "CG11",
+    "CG05",
+    "CG09",
+    "CG23"
+   ],
+   "lat": 32.8074,
+   "lon": -96.6748
+  },
+  {
+   "id": "CL04",
+   "name": "Ms. Harris",
+   "needs": [
+    "dementia"
+   ],
+   "gender_required": "F",
+   "has_pets": true,
+   "blocked": [],
+   "past_caregivers": [
+    "CG07",
+    "CG05",
+    "CG19",
+    "CG28",
+    "CG24",
+    "CG06"
+   ],
+   "lat": 32.6332,
+   "lon": -96.8557
+  },
+  {
+   "id": "CL05",
+   "name": "Mrs. Martin",
+   "needs": [],
+   "gender_required": "F",
+   "has_pets": false,
+   "blocked": [],
+   "past_caregivers": [
+    "CG12",
+    "CG09",
+    "CG29",
+    "CG33",
+    "CG03"
+   ],
+   "lat": 32.8305,
+   "lon": -96.7277
+  },
+  {
+   "id": "CL06",
+   "name": "Mr. Jackson",
+   "needs": [
+    "dementia",
+    "parkinsons"
+   ],
+   "gender_required": null,
+   "has_pets": false,
+   "blocked": [
+    "CG36"
+   ],
+   "past_caregivers": [
+    "CG11",
+    "CG17",
+    "CG03",
+    "CG09",
+    "CG06"
+   ],
+   "lat": 32.6064,
+   "lon": -96.7053
+  },
+  {
+   "id": "CL07",
+   "name": "Mr. Lee",
+   "needs": [
+    "hoyer_lift"
+   ],
+   "gender_required": null,
+   "has_pets": false,
+   "blocked": [],
+   "past_caregivers": [
+    "CG10",
+    "CG21",
+    "CG33",
+    "CG06"
+   ],
+   "lat": 32.6621,
+   "lon": -96.7041
+  },
+  {
+   "id": "CL08",
+   "name": "Mrs. Walker",
+   "needs": [
+    "dementia",
+    "wound_care"
+   ],
+   "gender_required": null,
+   "has_pets": false,
+   "blocked": [
+    "CG16"
+   ],
+   "past_caregivers": [
+    "CG04",
+    "CG33",
+    "CG25"
+   ],
+   "lat": 32.6949,
+   "lon": -96.9813
+  },
+  {
+   "id": "CL09",
+   "name": "Mr. Hall",
+   "needs": [],
+   "gender_required": null,
+   "has_pets": false,
+   "blocked": [
+    "CG17"
+   ],
+   "past_caregivers": [
+    "CG16",
+    "CG09",
+    "CG02",
+    "CG05"
+   ],
+   "lat": 32.7127,
+   "lon": -96.7394
+  },
+  {
+   "id": "CL10",
+   "name": "Ms. Allen",
+   "needs": [
+    "dementia"
+   ],
+   "gender_required": null,
+   "has_pets": false,
+   "blocked": [],
+   "past_caregivers": [
+    "CG13",
+    "CG04",
+    "CG17",
+    "CG40",
+    "CG08"
+   ],
+   "lat": 32.7743,
+   "lon": -96.611
+  },
+  {
+   "id": "CL11",
+   "name": "Mr. King",
+   "needs": [
+    "diabetes_care",
+    "parkinsons"
+   ],
+   "gender_required": "F",
+   "has_pets": false,
+   "blocked": [],
+   "past_caregivers": [
+    "CG38",
+    "CG21",
+    "CG09",
+    "CG32",
+    "CG19"
+   ],
+   "lat": 32.7665,
+   "lon": -96.9526
+  },
+  {
+   "id": "CL12",
+   "name": "Mr. Wright",
+   "needs": [
+    "dementia"
+   ],
+   "gender_required": null,
+   "has_pets": false,
+   "blocked": [
+    "CG25",
+    "CG27"
+   ],
+   "past_caregivers": [
+    "CG04",
+    "CG13",
+    "CG37",
+    "CG11",
+    "CG15",
+    "CG05"
+   ],
+   "lat": 32.587,
+   "lon": -96.8164
+  },
+  {
+   "id": "CL13",
+   "name": "Mrs. Scott",
+   "needs": [
+    "wound_care"
+   ],
+   "gender_required": null,
+   "has_pets": true,
+   "blocked": [],
+   "past_caregivers": [
+    "CG07",
+    "CG30",
+    "CG04",
+    "CG23",
+    "CG40",
+    "CG17"
+   ],
+   "lat": 32.9582,
+   "lon": -96.9157
+  },
+  {
+   "id": "CL14",
+   "name": "Mr. Green",
+   "needs": [
+    "diabetes_care"
+   ],
+   "gender_required": null,
+   "has_pets": true,
+   "blocked": [
+    "CG18",
+    "CG22"
+   ],
+   "past_caregivers": [
+    "CG39",
+    "CG11",
+    "CG21",
+    "CG40"
+   ],
+   "lat": 32.9081,
+   "lon": -96.7965
+  },
+  {
+   "id": "CL15",
+   "name": "Ms. Baker",
+   "needs": [
+    "hoyer_lift"
+   ],
+   "gender_required": null,
+   "has_pets": false,
+   "blocked": [],
+   "past_caregivers": [
+    "CG22",
+    "CG16",
+    "CG18",
+    "CG30",
+    "CG10"
+   ],
+   "lat": 32.9305,
+   "lon": -96.8424
+  },
+  {
+   "id": "CL16",
+   "name": "Mrs. Adams",
+   "needs": [
+    "diabetes_care",
+    "wound_care"
+   ],
+   "gender_required": "M",
+   "has_pets": false,
+   "blocked": [
+    "CG18",
+    "CG37"
+   ],
+   "past_caregivers": [
+    "CG26",
+    "CG17",
+    "CG33",
+    "CG31"
+   ],
+   "lat": 32.7465,
+   "lon": -96.8496
+  },
+  {
+   "id": "CL17",
+   "name": "Mrs. Nelson",
+   "needs": [],
+   "gender_required": "F",
+   "has_pets": false,
+   "blocked": [
+    "CG09"
+   ],
+   "past_caregivers": [
+    "CG13",
+    "CG37",
+    "CG40",
+    "CG14",
+    "CG38",
+    "CG17"
+   ],
+   "lat": 32.7153,
+   "lon": -96.8407
+  },
+  {
+   "id": "CL18",
+   "name": "Mr. Hill",
+   "needs": [],
+   "gender_required": null,
+   "has_pets": false,
+   "blocked": [],
+   "past_caregivers": [
+    "CG10",
+    "CG40",
+    "CG33",
+    "CG16"
+   ],
+   "lat": 32.6959,
+   "lon": -96.8511
+  },
+  {
+   "id": "CL19",
+   "name": "Ms. Campbell",
+   "needs": [],
+   "gender_required": null,
+   "has_pets": false,
+   "blocked": [],
+   "past_caregivers": [
+    "CG31",
+    "CG17",
+    "CG06",
+    "CG21",
+    "CG24",
+    "CG03"
+   ],
+   "lat": 32.7512,
+   "lon": -96.8899
+  },
+  {
+   "id": "CL20",
+   "name": "Mr. Mitchell",
+   "needs": [],
+   "gender_required": "F",
+   "has_pets": false,
+   "blocked": [
+    "CG16"
+   ],
+   "past_caregivers": [
+    "CG22",
+    "CG28",
+    "CG29",
+    "CG13",
+    "CG12",
+    "CG26"
+   ],
+   "lat": 32.6942,
+   "lon": -96.6258
+  },
+  {
+   "id": "CL21",
+   "name": "Mrs. Roberts",
+   "needs": [
+    "diabetes_care",
+    "parkinsons"
+   ],
+   "gender_required": null,
+   "has_pets": true,
+   "blocked": [
+    "CG26",
+    "CG29"
+   ],
+   "past_caregivers": [
+    "CG21",
+    "CG32",
+    "CG11",
+    "CG18"
+   ],
+   "lat": 32.7293,
+   "lon": -96.6175
+  },
+  {
+   "id": "CL22",
+   "name": "Ms. Carter",
+   "needs": [
+    "hoyer_lift",
+    "parkinsons"
+   ],
+   "gender_required": null,
+   "has_pets": false,
+   "blocked": [
+    "CG20",
+    "CG02"
+   ],
+   "past_caregivers": [
+    "CG10",
+    "CG38",
+    "CG25",
+    "CG11",
+    "CG17"
+   ],
+   "lat": 32.5998,
+   "lon": -96.7071
+  },
+  {
+   "id": "CL23",
+   "name": "Mr. Phillips",
+   "needs": [
+    "wound_care"
+   ],
+   "gender_required": null,
+   "has_pets": true,
+   "blocked": [],
+   "past_caregivers": [
+    "CG12",
+    "CG07",
+    "CG08",
+    "CG34",
+    "CG04"
+   ],
+   "lat": 32.9507,
+   "lon": -96.9491
+  },
+  {
+   "id": "CL24",
+   "name": "Mrs. Evans",
+   "needs": [
+    "diabetes_care"
+   ],
+   "gender_required": null,
+   "has_pets": true,
+   "blocked": [],
+   "past_caregivers": [
+    "CG37",
+    "CG11",
+    "CG24",
+    "CG29",
+    "CG36"
+   ],
+   "lat": 32.8755,
+   "lon": -96.7389
+  },
+  {
+   "id": "CL25",
+   "name": "Mr. Turner",
+   "needs": [
+    "wound_care"
+   ],
+   "gender_required": null,
+   "has_pets": false,
+   "blocked": [
+    "CG31",
+    "CG38"
+   ],
+   "past_caregivers": [
+    "CG40",
+    "CG35",
+    "CG18",
+    "CG34",
+    "CG07"
+   ],
+   "lat": 32.7377,
+   "lon": -96.9331
+  },
+  {
+   "id": "CL26",
+   "name": "Mr. Parker",
+   "needs": [
+    "hoyer_lift",
+    "parkinsons"
+   ],
+   "gender_required": "M",
+   "has_pets": false,
+   "blocked": [
+    "CG01",
+    "CG05"
+   ],
+   "past_caregivers": [
+    "CG20",
+    "CG17",
+    "CG35",
+    "CG26"
+   ],
+   "lat": 32.7131,
+   "lon": -96.6963
+  }
+ ],
+ "shifts": [
+  {
+   "id": "SH001",
+   "client_id": "CL01",
+   "caregiver_id": "CG14",
+   "date": "2027-01-12",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH002",
+   "client_id": "CL01",
+   "caregiver_id": "CG14",
+   "date": "2027-01-13",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH003",
+   "client_id": "CL01",
+   "caregiver_id": "CG26",
+   "date": "2027-01-15",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH004",
+   "client_id": "CL01",
+   "caregiver_id": "CG14",
+   "date": "2027-01-16",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH005",
+   "client_id": "CL01",
+   "caregiver_id": "CG14",
+   "date": "2027-01-16",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH006",
+   "client_id": "CL01",
+   "caregiver_id": "CG14",
+   "date": "2027-01-17",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH007",
+   "client_id": "CL02",
+   "caregiver_id": "CG05",
+   "date": "2027-01-12",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH008",
+   "client_id": "CL02",
+   "caregiver_id": "CG05",
+   "date": "2027-01-12",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH009",
+   "client_id": "CL02",
+   "caregiver_id": "CG05",
+   "date": "2027-01-13",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH010",
+   "client_id": "CL02",
+   "caregiver_id": "CG04",
+   "date": "2027-01-15",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH011",
+   "client_id": "CL02",
+   "caregiver_id": "CG05",
+   "date": "2027-01-16",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH012",
+   "client_id": "CL03",
+   "caregiver_id": "CG21",
+   "date": "2027-01-13",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH013",
+   "client_id": "CL03",
+   "caregiver_id": "CG21",
+   "date": "2027-01-13",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH014",
+   "client_id": "CL03",
+   "caregiver_id": "CG11",
+   "date": "2027-01-14",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH015",
+   "client_id": "CL03",
+   "caregiver_id": "CG11",
+   "date": "2027-01-16",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH016",
+   "client_id": "CL03",
+   "caregiver_id": "CG21",
+   "date": "2027-01-16",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH017",
+   "client_id": "CL03",
+   "caregiver_id": "CG11",
+   "date": "2027-01-17",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH018",
+   "client_id": "CL04",
+   "caregiver_id": "CG07",
+   "date": "2027-01-11",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH019",
+   "client_id": "CL04",
+   "caregiver_id": "CG05",
+   "date": "2027-01-13",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH020",
+   "client_id": "CL04",
+   "caregiver_id": "CG07",
+   "date": "2027-01-14",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH021",
+   "client_id": "CL04",
+   "caregiver_id": "CG19",
+   "date": "2027-01-14",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH022",
+   "client_id": "CL04",
+   "caregiver_id": "CG07",
+   "date": "2027-01-15",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH023",
+   "client_id": "CL04",
+   "caregiver_id": "CG07",
+   "date": "2027-01-16",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH024",
+   "client_id": "CL05",
+   "caregiver_id": "CG12",
+   "date": "2027-01-13",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH025",
+   "client_id": "CL05",
+   "caregiver_id": "CG12",
+   "date": "2027-01-13",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH026",
+   "client_id": "CL05",
+   "caregiver_id": "CG09",
+   "date": "2027-01-15",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH027",
+   "client_id": "CL05",
+   "caregiver_id": "CG09",
+   "date": "2027-01-17",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH028",
+   "client_id": "CL06",
+   "caregiver_id": "CG11",
+   "date": "2027-01-11",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH029",
+   "client_id": "CL06",
+   "caregiver_id": "CG11",
+   "date": "2027-01-11",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH030",
+   "client_id": "CL06",
+   "caregiver_id": "CG11",
+   "date": "2027-01-13",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH031",
+   "client_id": "CL06",
+   "caregiver_id": "CG17",
+   "date": "2027-01-15",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH032",
+   "client_id": "CL07",
+   "caregiver_id": "CG10",
+   "date": "2027-01-11",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH033",
+   "client_id": "CL07",
+   "caregiver_id": "CG10",
+   "date": "2027-01-12",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH034",
+   "client_id": "CL07",
+   "caregiver_id": "CG10",
+   "date": "2027-01-14",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH035",
+   "client_id": "CL08",
+   "caregiver_id": "CG04",
+   "date": "2027-01-11",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH036",
+   "client_id": "CL08",
+   "caregiver_id": "CG04",
+   "date": "2027-01-12",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH037",
+   "client_id": "CL08",
+   "caregiver_id": "CG04",
+   "date": "2027-01-12",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH038",
+   "client_id": "CL08",
+   "caregiver_id": "CG04",
+   "date": "2027-01-14",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH039",
+   "client_id": "CL08",
+   "caregiver_id": "CG04",
+   "date": "2027-01-15",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH040",
+   "client_id": "CL09",
+   "caregiver_id": "CG16",
+   "date": "2027-01-11",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH041",
+   "client_id": "CL09",
+   "caregiver_id": "CG16",
+   "date": "2027-01-11",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH042",
+   "client_id": "CL09",
+   "caregiver_id": "CG16",
+   "date": "2027-01-13",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH043",
+   "client_id": "CL09",
+   "caregiver_id": "CG16",
+   "date": "2027-01-14",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH044",
+   "client_id": "CL09",
+   "caregiver_id": "CG16",
+   "date": "2027-01-15",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH045",
+   "client_id": "CL09",
+   "caregiver_id": "CG16",
+   "date": "2027-01-16",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH046",
+   "client_id": "CL10",
+   "caregiver_id": "CG13",
+   "date": "2027-01-11",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH047",
+   "client_id": "CL10",
+   "caregiver_id": "CG04",
+   "date": "2027-01-13",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH048",
+   "client_id": "CL10",
+   "caregiver_id": "CG13",
+   "date": "2027-01-13",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH049",
+   "client_id": "CL10",
+   "caregiver_id": "CG17",
+   "date": "2027-01-14",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH050",
+   "client_id": "CL10",
+   "caregiver_id": "CG17",
+   "date": "2027-01-14",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH051",
+   "client_id": "CL11",
+   "caregiver_id": "CG38",
+   "date": "2027-01-11",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH052",
+   "client_id": "CL11",
+   "caregiver_id": "CG21",
+   "date": "2027-01-12",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH053",
+   "client_id": "CL11",
+   "caregiver_id": "CG38",
+   "date": "2027-01-13",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH054",
+   "client_id": "CL12",
+   "caregiver_id": "CG04",
+   "date": "2027-01-12",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH055",
+   "client_id": "CL12",
+   "caregiver_id": "CG13",
+   "date": "2027-01-12",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH056",
+   "client_id": "CL12",
+   "caregiver_id": "CG37",
+   "date": "2027-01-15",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH057",
+   "client_id": "CL12",
+   "caregiver_id": "CG04",
+   "date": "2027-01-16",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH058",
+   "client_id": "CL12",
+   "caregiver_id": "CG13",
+   "date": "2027-01-17",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH059",
+   "client_id": "CL13",
+   "caregiver_id": "CG07",
+   "date": "2027-01-11",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH060",
+   "client_id": "CL13",
+   "caregiver_id": "CG07",
+   "date": "2027-01-13",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH061",
+   "client_id": "CL13",
+   "caregiver_id": "CG30",
+   "date": "2027-01-14",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH062",
+   "client_id": "CL13",
+   "caregiver_id": "CG30",
+   "date": "2027-01-15",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH063",
+   "client_id": "CL13",
+   "caregiver_id": "CG30",
+   "date": "2027-01-16",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH064",
+   "client_id": "CL13",
+   "caregiver_id": "CG04",
+   "date": "2027-01-17",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH065",
+   "client_id": "CL14",
+   "caregiver_id": "CG39",
+   "date": "2027-01-11",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH066",
+   "client_id": "CL14",
+   "caregiver_id": "CG39",
+   "date": "2027-01-12",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH067",
+   "client_id": "CL14",
+   "caregiver_id": "CG39",
+   "date": "2027-01-13",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH068",
+   "client_id": "CL14",
+   "caregiver_id": "CG39",
+   "date": "2027-01-15",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH069",
+   "client_id": "CL14",
+   "caregiver_id": "CG11",
+   "date": "2027-01-17",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH070",
+   "client_id": "CL15",
+   "caregiver_id": "CG22",
+   "date": "2027-01-13",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH071",
+   "client_id": "CL15",
+   "caregiver_id": "CG16",
+   "date": "2027-01-14",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH072",
+   "client_id": "CL15",
+   "caregiver_id": "CG22",
+   "date": "2027-01-14",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH073",
+   "client_id": "CL15",
+   "caregiver_id": "CG16",
+   "date": "2027-01-17",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH074",
+   "client_id": "CL15",
+   "caregiver_id": "CG16",
+   "date": "2027-01-17",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH075",
+   "client_id": "CL16",
+   "caregiver_id": "CG26",
+   "date": "2027-01-11",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH076",
+   "client_id": "CL16",
+   "caregiver_id": "CG26",
+   "date": "2027-01-13",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH077",
+   "client_id": "CL16",
+   "caregiver_id": "CG26",
+   "date": "2027-01-13",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH078",
+   "client_id": "CL16",
+   "caregiver_id": "CG26",
+   "date": "2027-01-15",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH079",
+   "client_id": "CL16",
+   "caregiver_id": "CG26",
+   "date": "2027-01-16",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH080",
+   "client_id": "CL17",
+   "caregiver_id": "CG13",
+   "date": "2027-01-11",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH081",
+   "client_id": "CL17",
+   "caregiver_id": "CG37",
+   "date": "2027-01-12",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH082",
+   "client_id": "CL17",
+   "caregiver_id": "CG13",
+   "date": "2027-01-13",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH083",
+   "client_id": "CL17",
+   "caregiver_id": "CG13",
+   "date": "2027-01-14",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH084",
+   "client_id": "CL17",
+   "caregiver_id": "CG37",
+   "date": "2027-01-14",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH085",
+   "client_id": "CL17",
+   "caregiver_id": "CG40",
+   "date": "2027-01-17",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH086",
+   "client_id": "CL18",
+   "caregiver_id": "CG10",
+   "date": "2027-01-12",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH087",
+   "client_id": "CL18",
+   "caregiver_id": "CG10",
+   "date": "2027-01-14",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH088",
+   "client_id": "CL18",
+   "caregiver_id": "CG10",
+   "date": "2027-01-17",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH089",
+   "client_id": "CL19",
+   "caregiver_id": "CG31",
+   "date": "2027-01-11",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH090",
+   "client_id": "CL19",
+   "caregiver_id": "CG17",
+   "date": "2027-01-11",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH091",
+   "client_id": "CL19",
+   "caregiver_id": "CG06",
+   "date": "2027-01-13",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH092",
+   "client_id": "CL19",
+   "caregiver_id": "CG31",
+   "date": "2027-01-14",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH093",
+   "client_id": "CL19",
+   "caregiver_id": "CG06",
+   "date": "2027-01-17",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH094",
+   "client_id": "CL20",
+   "caregiver_id": "CG22",
+   "date": "2027-01-11",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH095",
+   "client_id": "CL20",
+   "caregiver_id": "CG28",
+   "date": "2027-01-12",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH096",
+   "client_id": "CL20",
+   "caregiver_id": "CG29",
+   "date": "2027-01-12",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH097",
+   "client_id": "CL20",
+   "caregiver_id": "CG22",
+   "date": "2027-01-12",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH098",
+   "client_id": "CL20",
+   "caregiver_id": "CG29",
+   "date": "2027-01-15",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH099",
+   "client_id": "CL20",
+   "caregiver_id": "CG22",
+   "date": "2027-01-16",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH100",
+   "client_id": "CL21",
+   "caregiver_id": "CG21",
+   "date": "2027-01-11",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH101",
+   "client_id": "CL21",
+   "caregiver_id": "CG21",
+   "date": "2027-01-13",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH102",
+   "client_id": "CL21",
+   "caregiver_id": "CG32",
+   "date": "2027-01-14",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH103",
+   "client_id": "CL21",
+   "caregiver_id": "CG32",
+   "date": "2027-01-15",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH104",
+   "client_id": "CL21",
+   "caregiver_id": "CG32",
+   "date": "2027-01-16",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH105",
+   "client_id": "CL21",
+   "caregiver_id": "CG32",
+   "date": "2027-01-17",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH106",
+   "client_id": "CL22",
+   "caregiver_id": "CG10",
+   "date": "2027-01-11",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH107",
+   "client_id": "CL22",
+   "caregiver_id": "CG38",
+   "date": "2027-01-11",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH108",
+   "client_id": "CL22",
+   "caregiver_id": "CG38",
+   "date": "2027-01-12",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH109",
+   "client_id": "CL22",
+   "caregiver_id": "CG38",
+   "date": "2027-01-16",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH110",
+   "client_id": "CL23",
+   "caregiver_id": "CG12",
+   "date": "2027-01-12",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH111",
+   "client_id": "CL23",
+   "caregiver_id": "CG07",
+   "date": "2027-01-14",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH112",
+   "client_id": "CL23",
+   "caregiver_id": "CG07",
+   "date": "2027-01-14",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH113",
+   "client_id": "CL23",
+   "caregiver_id": "CG12",
+   "date": "2027-01-16",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH114",
+   "client_id": "CL24",
+   "caregiver_id": "CG37",
+   "date": "2027-01-11",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH115",
+   "client_id": "CL24",
+   "caregiver_id": "CG37",
+   "date": "2027-01-11",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH116",
+   "client_id": "CL24",
+   "caregiver_id": "CG11",
+   "date": "2027-01-12",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH117",
+   "client_id": "CL24",
+   "caregiver_id": "CG11",
+   "date": "2027-01-13",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH118",
+   "client_id": "CL24",
+   "caregiver_id": "CG37",
+   "date": "2027-01-14",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH119",
+   "client_id": "CL24",
+   "caregiver_id": "CG11",
+   "date": "2027-01-15",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH120",
+   "client_id": "CL25",
+   "caregiver_id": "CG40",
+   "date": "2027-01-11",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH121",
+   "client_id": "CL25",
+   "caregiver_id": "CG35",
+   "date": "2027-01-13",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH122",
+   "client_id": "CL25",
+   "caregiver_id": "CG18",
+   "date": "2027-01-13",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH123",
+   "client_id": "CL25",
+   "caregiver_id": "CG35",
+   "date": "2027-01-16",
+   "start": "18:00",
+   "end": "22:00"
+  },
+  {
+   "id": "SH124",
+   "client_id": "CL26",
+   "caregiver_id": "CG20",
+   "date": "2027-01-13",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH125",
+   "client_id": "CL26",
+   "caregiver_id": "CG20",
+   "date": "2027-01-14",
+   "start": "08:00",
+   "end": "12:00"
+  },
+  {
+   "id": "SH126",
+   "client_id": "CL26",
+   "caregiver_id": "CG20",
+   "date": "2027-01-15",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH127",
+   "client_id": "CL26",
+   "caregiver_id": "CG20",
+   "date": "2027-01-17",
+   "start": "13:00",
+   "end": "17:00"
+  },
+  {
+   "id": "SH128",
+   "client_id": "CL26",
+   "caregiver_id": "CG20",
+   "date": "2027-01-17",
+   "start": "18:00",
+   "end": "22:00"
+  }
+ ]
+}

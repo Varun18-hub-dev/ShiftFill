@@ -1,0 +1,139 @@
+"""One small client for any OpenAI-compatible chat API: Groq, OpenAI, or a local model in Ollama.
+
+The same code runs the large hosted model and, later, the fine-tuned small model served
+locally, so the comparison is fair.
+"""
+from __future__ import annotations
+
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass, field
+
+def _load_dotenv(path: str = ".env") -> None:
+    """Read KEY=value lines from .env into the environment (without overriding real env vars)."""
+    if os.path.exists(path):
+        for line in open(path):
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+_load_dotenv()
+
+PRESETS = {
+    # name: (base_url, default model, env var holding the key, $ per 1M input tokens, $ per 1M output tokens)
+    # Prices are list prices used only to estimate cost; set PRICE_IN / PRICE_OUT to override.
+    "groq": ("https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", "GROQ_API_KEY", 0.59, 0.79),
+    "openai": ("https://api.openai.com/v1", "gpt-4o-mini", "OPENAI_API_KEY", 0.15, 0.60),
+    "ollama": ("http://127.0.0.1:11434/v1", "qwen2.5:3b", None, 0.0, 0.0),
+}
+
+
+@dataclass
+class Usage:
+    calls: int = 0
+    tokens_in: int = 0
+    tokens_out: int = 0
+    seconds: float = 0.0
+
+    def add(self, other: "Usage") -> None:
+        self.calls += other.calls
+        self.tokens_in += other.tokens_in
+        self.tokens_out += other.tokens_out
+        self.seconds += other.seconds
+
+
+@dataclass
+class ChatModel:
+    provider: str = "groq"
+    model: str | None = None
+    base_url: str | None = None
+    timeout: int = 120
+    usage: Usage = field(default_factory=Usage)
+
+    def __post_init__(self) -> None:
+        url, default_model, key_env, p_in, p_out = PRESETS[self.provider]
+        self.base_url = self.base_url or os.getenv("LLM_BASE_URL") or url
+        self.model = self.model or os.getenv("LLM_MODEL") or default_model
+        self.api_key = os.getenv(key_env) if key_env else "ollama"
+        if key_env and not self.api_key:
+            raise SystemExit(f"Set {key_env} (see .env.example).")
+        self.price_in = float(os.getenv("PRICE_IN", p_in))
+        self.price_out = float(os.getenv("PRICE_OUT", p_out))
+
+    @property
+    def name(self) -> str:
+        return f"{self.provider}:{self.model}"
+
+    def cost(self, u: Usage | None = None) -> float:
+        u = u or self.usage
+        return (u.tokens_in * self.price_in + u.tokens_out * self.price_out) / 1e6
+
+    def chat_json(self, system: str, user: str, max_tokens: int = 300) -> tuple[dict, Usage]:
+        """Send one request asking for a JSON object. Retries on rate limits and network errors."""
+        body = json.dumps({
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "temperature": 0,
+            "max_tokens": max_tokens,
+            "response_format": {"type": "json_object"},
+        }).encode()
+        req = urllib.request.Request(f"{self.base_url}/chat/completions", data=body, headers={
+            "Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}"})
+        for attempt in range(6):
+            t0 = time.time()
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout) as r:
+                    data = json.loads(r.read())
+                break
+            except urllib.error.HTTPError as e:
+                detail = e.read().decode(errors="replace")[:300]
+                if e.code in (429, 500, 502, 503) and attempt < 5:
+                    wait = float(e.headers.get("retry-after") or 2 ** attempt * 3)
+                    print(f"  [{e.code}] waiting {wait:.0f}s and retrying...", flush=True)
+                    time.sleep(min(wait, 90))
+                    continue
+                raise RuntimeError(f"HTTP {e.code}: {detail}") from e
+            except (urllib.error.URLError, TimeoutError) as e:
+                if attempt < 5:
+                    print(f"  [network] {e}; retrying...", flush=True)
+                    time.sleep(3 * (attempt + 1))
+                    continue
+                raise
+        u = Usage(1, data.get("usage", {}).get("prompt_tokens", 0),
+                  data.get("usage", {}).get("completion_tokens", 0), time.time() - t0)
+        self.usage.add(u)
+        text = data["choices"][0]["message"]["content"] or ""
+        try:
+            return json.loads(text), u
+        except json.JSONDecodeError:
+            start, end = text.find("{"), text.rfind("}")
+            if start >= 0 and end > start:
+                try:
+                    return json.loads(text[start:end + 1]), u
+                except json.JSONDecodeError:
+                    pass
+            return {"_raw": text}, u
+
+
+class ScriptedModel:
+    """Test double: returns queued JSON replies. Used by the unit tests, never by the eval."""
+
+    def __init__(self, replies: list[dict]):
+        self.replies = list(replies)
+        self.usage = Usage()
+        self.name = "scripted"
+        self.prompts: list[str] = []
+
+    def cost(self, u=None) -> float:
+        return 0.0
+
+    def chat_json(self, system: str, user: str, max_tokens: int = 300):
+        self.prompts.append(user)
+        u = Usage(1, len(user) // 4, 20, 0.0)
+        self.usage.add(u)
+        return (self.replies.pop(0) if self.replies else {}), u

@@ -1,0 +1,25 @@
+{
+ "run": "rules_baseline__dev",
+ "model": "rules",
+ "cases": 16,
+ "shift_found_%": 100.0,
+ "best_pick_%": 37.5,
+ "best_in_top3_%": 75.0,
+ "escalation_correct_%": 100.0,
+ "invalid_ids_blocked": 0,
+ "rule_violations_assigned": 0,
+ "sms_ok_%": 100.0,
+ "errors": 0,
+ "sec_per_case_median": 0.0,
+ "sec_per_case_p95": 0.0,
+ "tokens_per_case": 0,
+ "usd_per_1000_cases": 0.0,
+ "best_pick_%_by_case_type": {
+  "no note": "100.0 (n=2)",
+  "no valid caregiver": "100.0 (n=1)",
+  "note: avoid": "0.0 (n=4)",
+  "note: budget": "0.0 (n=1)",
+  "note: favourite": "50.0 (n=4)",
+  "note: language": "25.0 (n=4)"
+ }
+}

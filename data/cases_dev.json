@@ -1,0 +1,271 @@
+[
+ {
+  "case_id": "C001",
+  "caregiver_id": "CG20",
+  "sent_at": "2027-01-13T12:40",
+  "message": "hey I got called for jury duty, wont be able to do Friday afternoon",
+  "notes": "",
+  "gold": {
+   "shift_id": "SH126",
+   "acceptable": [],
+   "escalate": true,
+   "note_effects": {}
+  }
+ },
+ {
+  "case_id": "C002",
+  "caregiver_id": "CG35",
+  "sent_at": "2027-01-12T10:55",
+  "message": "Hi, my babysitter cancelled and can't make tomorrow morning. So sorry!!",
+  "notes": "Mr. Turner keeps asking when Marco Moore is coming back.",
+  "gold": {
+   "shift_id": "SH121",
+   "acceptable": [
+    "CG27"
+   ],
+   "escalate": false,
+   "note_effects": {
+    "favorite": "CG27"
+   }
+  }
+ },
+ {
+  "case_id": "C003",
+  "caregiver_id": "CG09",
+  "sent_at": "2027-01-14T10:25",
+  "message": "Good morning. Unfortunately I have a family emergency. I need to cancel my shift tomorrow.",
+  "notes": "",
+  "gold": {
+   "shift_id": "SH026",
+   "acceptable": [
+    "CG29"
+   ],
+   "escalate": false,
+   "note_effects": {}
+  }
+ },
+ {
+  "case_id": "C004",
+  "caregiver_id": "CG14",
+  "sent_at": "2027-01-11T09:12",
+  "message": "hey my son is sick, wont be able to do the 8am visit tomorrow",
+  "notes": "Client's daughter called last week, said her mom really loves Kevin Williams.",
+  "gold": {
+   "shift_id": "SH001",
+   "acceptable": [
+    "CG26",
+    "CG17"
+   ],
+   "escalate": false,
+   "note_effects": {
+    "favorite": "CG17"
+   }
+  }
+ },
+ {
+  "case_id": "C005",
+  "caregiver_id": "CG16",
+  "sent_at": "2027-01-15T07:00",
+  "message": "Hi, I'm running a fever and can't make Mr. Hall tomorrow. So sorry!!",
+  "notes": "Prefers a caregiver who speaks Spanish.",
+  "gold": {
+   "shift_id": "SH045",
+   "acceptable": [
+    "CG28"
+   ],
+   "escalate": false,
+   "note_effects": {
+    "language": "Spanish"
+   }
+  }
+ },
+ {
+  "case_id": "C006",
+  "caregiver_id": "CG40",
+  "sent_at": "2027-01-10T17:00",
+  "message": "Hi. Unfortunately I'm running a fever. I need to cancel my afternoon shift tomorrow.",
+  "notes": "Mr. Turner was uncomfortable with Andre Kim last visit - avoid if possible.",
+  "gold": {
+   "shift_id": "SH120",
+   "acceptable": [
+    "CG18",
+    "CG36"
+   ],
+   "escalate": false,
+   "note_effects": {
+    "avoid": "CG35"
+   }
+  }
+ },
+ {
+  "case_id": "C007",
+  "caregiver_id": "CG07",
+  "sent_at": "2027-01-13T21:40",
+  "message": "sorry to do this but my babysitter cancelled - can someone cover my evening shift tomorrow?",
+  "notes": "Client's daughter called last week, said her mom really loves Carmen Davis.",
+  "gold": {
+   "shift_id": "SH112",
+   "acceptable": [
+    "CG18"
+   ],
+   "escalate": false,
+   "note_effects": {
+    "favorite": "CG18"
+   }
+  }
+ },
+ {
+  "case_id": "C008",
+  "caregiver_id": "CG13",
+  "sent_at": "2027-01-11T08:40",
+  "message": "sorry to do this but I'm running a fever - can someone cover my evening shift tomorrow?",
+  "notes": "Client's daughter called last week, said her mom really loves Ben.",
+  "gold": {
+   "shift_id": "SH055",
+   "acceptable": [
+    "CG05"
+   ],
+   "escalate": false,
+   "note_effects": {
+    "favorite": "CG08"
+   }
+  }
+ },
+ {
+  "case_id": "C009",
+  "caregiver_id": "CG31",
+  "sent_at": "2027-01-10T10:55",
+  "message": "hey I have a family emergency, wont be able to do Ms. Campbell tomorrow",
+  "notes": "Ms. Campbell was uncomfortable with Priya Williams last visit - avoid if possible.",
+  "gold": {
+   "shift_id": "SH089",
+   "acceptable": [
+    "CG34",
+    "CG06",
+    "CG36"
+   ],
+   "escalate": false,
+   "note_effects": {
+    "avoid": "CG03"
+   }
+  }
+ },
+ {
+  "case_id": "C010",
+  "caregiver_id": "CG10",
+  "sent_at": "2027-01-11T16:25",
+  "message": "sorry to do this but my babysitter cancelled - can someone cover the 6pm visit tomorrow?",
+  "notes": "Prefers a caregiver who speaks Tagalog.",
+  "gold": {
+   "shift_id": "SH033",
+   "acceptable": [
+    "CG09"
+   ],
+   "escalate": false,
+   "note_effects": {
+    "language": "Tagalog"
+   }
+  }
+ },
+ {
+  "case_id": "C011",
+  "caregiver_id": "CG16",
+  "sent_at": "2027-01-16T16:00",
+  "message": "Hi, I'm running a fever and can't make tomorrow morning. So sorry!!",
+  "notes": "Please don't send Samuel unless there's nobody else.",
+  "gold": {
+   "shift_id": "SH073",
+   "acceptable": [
+    "CG22"
+   ],
+   "escalate": false,
+   "note_effects": {
+    "avoid": "CG31"
+   }
+  }
+ },
+ {
+  "case_id": "C012",
+  "caregiver_id": "CG04",
+  "sent_at": "2027-01-13T08:12",
+  "message": "hey I threw my back out, wont be able to do tomorrow afternoon",
+  "notes": "Mrs. Walker is more comfortable in Tagalog, English is limited.",
+  "gold": {
+   "shift_id": "SH038",
+   "acceptable": [
+    "CG36",
+    "CG30"
+   ],
+   "escalate": false,
+   "note_effects": {
+    "language": "Tagalog"
+   }
+  }
+ },
+ {
+  "case_id": "C013",
+  "caregiver_id": "CG39",
+  "sent_at": "2027-01-11T17:00",
+  "message": "sorry to do this but my babysitter cancelled - can someone cover my morning shift tomorrow?",
+  "notes": "Budget is tight this week - avoid overtime wherever possible.",
+  "gold": {
+   "shift_id": "SH066",
+   "acceptable": [
+    "CG16"
+   ],
+   "escalate": false,
+   "note_effects": {
+    "budget_tight": true
+   }
+  }
+ },
+ {
+  "case_id": "C014",
+  "caregiver_id": "CG39",
+  "sent_at": "2027-01-13T16:55",
+  "message": "Hi, I have a family emergency and can't make my afternoon shift this Friday. So sorry!!",
+  "notes": "Please don't send Joy unless there's nobody else.",
+  "gold": {
+   "shift_id": "SH068",
+   "acceptable": [
+    "CG16"
+   ],
+   "escalate": false,
+   "note_effects": {
+    "avoid": "CG11"
+   }
+  }
+ },
+ {
+  "case_id": "C015",
+  "caregiver_id": "CG10",
+  "sent_at": "2027-01-11T20:25",
+  "message": "sorry to do this but I'm running a fever - can someone cover my morning shift tomorrow?",
+  "notes": "Mr. Hill is more comfortable in Spanish, English is limited.",
+  "gold": {
+   "shift_id": "SH086",
+   "acceptable": [
+    "CG40"
+   ],
+   "escalate": false,
+   "note_effects": {
+    "language": "Spanish"
+   }
+  }
+ },
+ {
+  "case_id": "C016",
+  "caregiver_id": "CG04",
+  "sent_at": "2027-01-11T11:00",
+  "message": "Good morning. Unfortunately my babysitter cancelled. I need to cancel the 8am visit this Wednesday.",
+  "notes": "",
+  "gold": {
+   "shift_id": "SH047",
+   "acceptable": [
+    "CG17"
+   ],
+   "escalate": false,
+   "note_effects": {}
+  }
+ }
+]

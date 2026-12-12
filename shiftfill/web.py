@@ -140,7 +140,9 @@ def describe(e: dict) -> str:
         return f"✅ Assign {cg_name(args.get('caregiver_id'))}: {res if isinstance(res, str) else res.get('refused', res)}"
     if k == "wait":
         return f"⏳ {res}"
-    if k == "escalate" or k == "escalated":
+    if k == "escalate":
+        return None  # the "escalated" event right after says the same thing
+    if k == "escalated":
         return f"🙋 Handed to a human: {d.get('reason') or args.get('reason')}"
     if k == "filled":
         return f"🎉 Shift filled by {cg_name(d.get('caregiver_id'))}"
@@ -161,6 +163,10 @@ def describe(e: dict) -> str:
 def view_event(e):
     return {"id": e["id"], "ts": e["ts"], "job_id": e["job_id"], "actor": e["actor"], "kind": e["kind"],
             "text": describe(e)}
+
+
+def visible(events):
+    return [view_event(e) for e in events if describe(e) is not None]
 
 
 def _llm_ready() -> bool:
@@ -185,7 +191,7 @@ def state() -> dict:
         "simulate_caregivers": store.meta("simulate_caregivers") == "1",
         "llm_ready": _llm_ready(),
         "busy": busy.locked(), "jobs": jobs, "approvals": aps,
-        "events": [view_event(e) for e in store.events()[-60:]][::-1],
+        "events": visible(store.events()[-60:])[::-1],
     }
 
 
@@ -351,7 +357,7 @@ def api_job(job_id: int):
         m["caregiver"] = cg_name(m["caregiver_id"])
     return {"job": j, "offers": offers, "messages": msgs,
             "approvals": store.approvals(status=None, job_id=job_id),
-            "events": [view_event(e) for e in store.events(job_id)]}
+            "events": visible(store.events(job_id))}
 
 
 @app.get("/api/caregivers/{caregiver_id}")

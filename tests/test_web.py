@@ -75,3 +75,20 @@ def test_texts_are_rate_limited(monkeypatch):
     wait_idle()
     assert codes[:2] == [202, 202] and codes[2] == 429
     web._hits.clear()
+
+
+def test_unclear_text_gets_a_reply_and_one_handover_line(monkeypatch):
+    from shiftfill.llm import ScriptedModel
+    client.post("/api/reset", headers={"X-Admin-Token": web.ADMIN_TOKEN})
+    model = ScriptedModel([{"tool": ("find_my_shifts",)}, {"tool": ("escalate", {"reason": "not a cancellation"})}])
+    monkeypatch.setattr(web.service, "model_factory", lambda: model)
+    monkeypatch.setattr(web, "_llm_ready", lambda: True)
+    client.post("/api/settings", json={"engine": "llm"})
+    web._hits.clear()
+    client.post("/api/sms/inbound", json={"caregiver_id": "CG04", "text": "https://example.com"})
+    wait_idle()
+    msgs = client.get("/api/caregivers/CG04").json()["messages"]
+    assert any(m["direction"] == "out" and "coordinator will get back" in m["text"] for m in msgs)
+    texts = [e["text"] for e in client.get("/api/state").json()["events"]]
+    assert sum("Handed to a human" in t for t in texts) == 1
+    client.post("/api/settings", json={"engine": "rules"})

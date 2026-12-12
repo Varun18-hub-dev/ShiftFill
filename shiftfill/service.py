@@ -521,6 +521,9 @@ class Service:
             s.decide_approval(a["id"], False, "system", "job escalated")
         if job["shift_id"]:
             s.update_shift(job["shift_id"], status="needs_human")
+        else:  # nothing was opened: tell the sender a person will follow up
+            s.add_message(job["caregiver_id"], "out",
+                          "Thanks for your message. A coordinator will get back to you shortly.", job_id)
         s.update_job(job_id, status="needs_human", outcome=reason, wake_at=None)
         s.log(job_id, actor, "escalated", {"reason": reason})
         raise Stop(f"Escalated to a human: {reason}")

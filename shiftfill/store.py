@@ -48,6 +48,46 @@ CREATE TABLE IF NOT EXISTS events (
 );
 """
 
+class _Rows:
+    """Results fetched while holding the lock, so no cursor is shared between threads."""
+
+    def __init__(self, rows, lastrowid):
+        self._rows, self.lastrowid = rows, lastrowid
+
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+
+    def fetchall(self):
+        return list(self._rows)
+
+    def __iter__(self):
+        return iter(self._rows)
+
+
+class LockedDB:
+    """One SQLite connection shared by web requests, agent workers and the clock: every call is serialised."""
+
+    def __init__(self, conn: sqlite3.Connection, lock):
+        self.conn, self.lock = conn, lock
+
+    def execute(self, q: str, args=()) -> _Rows:
+        with self.lock:
+            cur = self.conn.execute(q, args)
+            return _Rows(cur.fetchall() if cur.description else [], cur.lastrowid)
+
+    def executemany(self, q: str, rows) -> None:
+        with self.lock:
+            self.conn.executemany(q, rows)
+
+    def executescript(self, script: str) -> None:
+        with self.lock:
+            self.conn.executescript(script)
+
+    def commit(self) -> None:
+        with self.lock:
+            self.conn.commit()
+
+
 MODES = {
     "approve_offers": "Coordinator approves every offer and the final assignment",
     "approve_assignment": "Agent sends offers; coordinator approves the final assignment",
@@ -59,8 +99,9 @@ class Store:
     def __init__(self, path: str | Path = ":memory:", world_path: str | Path = "data/world.json"):
         self.path = str(path)
         self.lock = threading.RLock()
-        self.db = sqlite3.connect(self.path, check_same_thread=False)
-        self.db.row_factory = sqlite3.Row
+        conn = sqlite3.connect(self.path, check_same_thread=False)
+        conn.row_factory = sqlite3.Row
+        self.db = LockedDB(conn, self.lock)
         self.ref = load_world(world_path)  # caregivers and clients
         with self.lock:
             self.db.executescript(SCHEMA)

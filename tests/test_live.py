@@ -22,12 +22,7 @@ def person(role, name, dlat=0.0, dlon=0.0, skills=()):
 
 
 def wait():
-    import time
-    for _ in range(200):
-        time.sleep(0.02)
-        if liveweb.busy.acquire(blocking=False):
-            liveweb.busy.release()
-            return
+    liveweb.agent_queue.join()
 
 
 @pytest.fixture(autouse=True)
@@ -145,3 +140,30 @@ def test_typed_skills_and_typed_help():
     v = cg.get("/api/c").json()["nearby"][0]
     assert v["id"] == sid and "Also needs: help with cooking" in v["note"]
     assert cg.get("/api/c").json()["me"]["other_skills"] == ["Cooking", "Physio therapy"]
+
+
+def test_taps_stay_fast_while_the_ai_is_thinking(monkeypatch):
+    """A slow model must not block other people: accepting from the map answers right away."""
+    import time
+    from shiftfill.llm import ScriptedModel
+
+    class Slow(ScriptedModel):
+        def chat_tools(self, messages, tools, max_tokens=800):
+            time.sleep(1.5)
+            return super().chat_tools(messages, tools, max_tokens)
+
+    slow = Slow([{"tool": ("list_candidates",)}, {"tool": ("wait",)}] * 5)
+    monkeypatch.setattr(liveweb.service, "model_factory", lambda: slow)
+    monkeypatch.setattr(liveweb, "llm_ready", lambda: True)
+    liveweb.store.set_meta("engine", "llm")
+    fam = person("family", "Asha")
+    cg = person("caregiver", "Kiran", 0.01, 0)
+    cg.post("/api/c/online", json={"online": True})
+    sid = fam.post("/api/f/requests", json={"start": start_in(), "hours": 1}).json()["id"]
+    time.sleep(0.2)                       # the agent is now waiting on the slow model
+    t0 = time.time()
+    assert cg.post(f"/api/c/accept/{sid}").json()["result"] == "confirmed"
+    assert time.time() - t0 < 0.8         # didn't wait for the model
+    wait()
+    assert liveweb.store.shift(sid)["caregiver_id"].startswith("CG")
+    assert liveweb.store.job_for_shift(sid)["status"] == "filled"  # the agent stopped cleanly afterwards

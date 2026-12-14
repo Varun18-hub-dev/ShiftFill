@@ -16,7 +16,7 @@ import threading
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from .store import SCHEMA, Store
+from .store import SCHEMA, LockedDB, Store
 
 TZ = ZoneInfo("Asia/Kolkata")
 ROUND = 3  # decimal places for stored coordinates: about 110 m; shown to others with extra blur
@@ -63,8 +63,9 @@ class LiveStore(Store):
     def __init__(self, path: str = ":memory:"):
         self.path = str(path)
         self.lock = threading.RLock()
-        self.db = sqlite3.connect(self.path, check_same_thread=False)
-        self.db.row_factory = sqlite3.Row
+        conn = sqlite3.connect(self.path, check_same_thread=False)
+        conn.row_factory = sqlite3.Row
+        self.db = LockedDB(conn, self.lock)
         with self.lock:
             self.db.executescript(SCHEMA + LIVE_SCHEMA)
             if not self.meta("mode"):

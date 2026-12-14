@@ -10,8 +10,10 @@ Two engines use the SAME guarded tools:
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import re
+import threading
 import traceback
 from datetime import date, datetime, timedelta
 
@@ -105,6 +107,11 @@ class Service:
         self.sim = simulator                 # CaregiverSimulator or None (real people reply)
         self.usage = Usage()
         self.persist_sim = persist_sim       # web app: keep queued simulated replies across restarts
+        # Concurrency (live pilot): tools run under tool_lock so they never interleave with people's taps,
+        # but the slow part (waiting for the model) holds no shared lock. One job runs one loop at a time.
+        self.tool_lock = contextlib.nullcontext()
+        self._job_locks: dict[int, threading.Lock] = {}
+        self._job_locks_guard = threading.Lock()
         self.deadline_min = DEADLINE_BEFORE_START_MIN
         self.offer_cutoff_min = OFFER_CUTOFF_BEFORE_START_MIN
         if persist_sim and simulator is not None:
@@ -278,7 +285,15 @@ class Service:
             out.append(f"Reply from {m['caregiver_id']} ({name}) at {m['ts'][11:]}: \"{m['text']}\"")
         return out
 
+    def _job_lock(self, job_id: int) -> threading.Lock:
+        with self._job_locks_guard:
+            return self._job_locks.setdefault(job_id, threading.Lock())
+
     def _run(self, job_id: int, event_text: str) -> None:
+        with self._job_lock(job_id):
+            self._run_unlocked(job_id, event_text)
+
+    def _run_unlocked(self, job_id: int, event_text: str) -> None:
         engine = self.store.job(job_id)["engine"]
         try:
             if engine == "llm":
@@ -354,6 +369,12 @@ class Service:
     # ================================================================ tools (guardrails live here)
 
     def call_tool(self, job_id: int, name: str, args: dict):
+        with self.tool_lock:
+            if self.store.job(job_id)["status"] in DONE:  # e.g. someone accepted from the map meanwhile
+                raise Stop("This job is already finished.")
+            return self._call_tool(job_id, name, args)
+
+    def _call_tool(self, job_id: int, name: str, args: dict):
         fn = getattr(self, f"t_{name}", None)
         if fn is None:
             out = {"error": f"unknown tool {name}"}

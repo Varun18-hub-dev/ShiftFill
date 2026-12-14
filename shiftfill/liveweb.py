@@ -12,6 +12,7 @@ import hashlib
 import io
 import json
 import os
+import queue
 import threading
 import time
 from collections import defaultdict, deque
@@ -60,7 +61,10 @@ def llm_ready() -> bool:
 service = Service(store, model_factory=model_factory, simulator=None)
 service.deadline_min = 0       # real people: keep trying until the visit starts
 service.offer_cutoff_min = 0
-busy = threading.RLock()
+busy = threading.RLock()       # held briefly for every change people make, and by each agent tool call
+service.tool_lock = busy
+AGENT_WORKERS = int(os.getenv("AGENT_WORKERS", "3"))
+agent_queue: "queue.Queue" = queue.Queue()
 templates = Jinja2Templates(directory=str(ROOT / "shiftfill" / "templates"))
 templates.env.globals["feedback_url"] = FEEDBACK_URL
 app = FastAPI(title="ShiftFill live pilot", description="Real families and caregivers, matched in real time.")
@@ -111,27 +115,31 @@ def act(fn, *args):
 
 
 def run_bg(fn, *args) -> None:
-    def work():
-        with busy:
-            try:
-                fn(*args)
-            except Exception as e:
-                store.log(None, "code", "error", {"error": str(e)})
-    threading.Thread(target=work, daemon=True).start()
+    """Agent work goes to a small pool of workers, so people's taps never wait for the AI to think."""
+    agent_queue.put((fn, args))
+
+
+def _worker() -> None:
+    while True:
+        fn, args = agent_queue.get()
+        try:
+            fn(*args)
+        except Exception as e:
+            store.log(None, "code", "error", {"error": str(e)})
+        finally:
+            agent_queue.task_done()
+
+
+for _ in range(AGENT_WORKERS):
+    threading.Thread(target=_worker, daemon=True).start()
 
 
 def _ticker() -> None:
     """Every 20 seconds: wake agents whose wait is over, expire silent offers, close visits that started."""
     while True:
         time.sleep(20)
-        if not busy.acquire(blocking=False):
-            continue
-        try:
-            service.tick(minutes=0)
-        except Exception as e:
-            store.log(None, "code", "error", {"error": f"tick: {e}"})
-        finally:
-            busy.release()
+        if agent_queue.unfinished_tasks == 0:
+            run_bg(service.tick, 0)
 
 
 if os.getenv("SHIFTFILL_TICKER", "1") == "1":

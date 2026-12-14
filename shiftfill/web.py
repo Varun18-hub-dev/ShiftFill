@@ -8,14 +8,15 @@ from __future__ import annotations
 import json
 import os
 import threading
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import time
 from collections import defaultdict, deque
 
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
@@ -79,13 +80,19 @@ TICK_SECONDS = 5
 
 def _ticker() -> None:
     """Moves the demo clock on its own, so replies and timeouts happen without pressing buttons."""
+    carry = 0.0  # the clock stores whole minutes, so keep the leftover fraction between ticks
     while True:
         time.sleep(TICK_SECONDS)
         speed = float(store.meta("clock_speed") or 0)
-        if speed <= 0 or not busy.acquire(blocking=False):
+        if speed <= 0:
             continue
+        carry += TICK_SECONDS * speed / 60
+        whole = int(carry)
+        if whole < 1 or not busy.acquire(blocking=False):
+            continue
+        carry -= whole
         try:
-            service.tick(minutes=TICK_SECONDS * speed / 60)
+            service.tick(minutes=whole)
         except Exception as e:
             store.log(None, "code", "error", {"error": f"clock: {e}"})
         finally:
@@ -94,10 +101,12 @@ def _ticker() -> None:
 
 if os.getenv("SHIFTFILL_TICKER", "1") == "1":
     threading.Thread(target=_ticker, daemon=True).start()
+
 busy = threading.Lock()   # one agent action at a time
 templates = Jinja2Templates(directory=str(ROOT / "shiftfill" / "templates"))
 templates.env.globals["feedback_url"] = FEEDBACK_URL
 app = FastAPI(title="ShiftFill", description="Open-shift agent for home care. All data is synthetic.")
+app.mount("/static", StaticFiles(directory=str(ROOT / "shiftfill" / "static")), name="static")
 
 
 def seed_notes() -> None:
@@ -108,7 +117,8 @@ def seed_notes() -> None:
                 store.set_notes(sh["client_id"], c["notes"])
 
 
-if not store.db.execute("SELECT 1 FROM client_notes LIMIT 1").fetchone():
+_fresh = not store.db.execute("SELECT 1 FROM client_notes LIMIT 1").fetchone()
+if _fresh:
     seed_notes()
 
 
@@ -180,6 +190,16 @@ def describe(e: dict) -> str:
     if k.endswith("_approved") or k.endswith("_rejected"):
         return f"👤 Coordinator {k.replace('_', ' ')} for {cg_name(d.get('caregiver_id'))}" + (
             f": {d['note']}" if d.get("note") else "")
+    if k == "claimed":
+        return f"🗺️ {cg_name(d.get('caregiver_id'))} took {shift_label(d.get('shift_id'))} from the map"
+    if k == "visit_requested":
+        return f"➕ Family of {store.ref['clients_by_id'].get(d.get('client_id'), {}).get('name', '?')} asked for a visit: {shift_label(d.get('shift_id'))}"
+    if k == "visit_cancelled":
+        return f"➖ Family cancelled {shift_label(d.get('shift_id'))}"
+    if k in ("went_online", "went_offline"):
+        return f"{'🟢' if k == 'went_online' else '⚪'} {cg_name(d.get('caregiver_id'))} went {'online' if k == 'went_online' else 'offline'}"
+    if k == "notes_updated":
+        return f"📝 Family updated preferences for {store.ref['clients_by_id'].get(d.get('client_id'), {}).get('name', '?')}"
     if k == "offer_expired":
         return f"⌛ Offer to {cg_name(d.get('caregiver_id'))} expired (no reply in 60 min)"
     if k == "error":
@@ -226,25 +246,35 @@ def state() -> dict:
 # ------------------------------------------------------------------ pages
 
 @app.get("/", response_class=HTMLResponse)
+def landing(request: Request):
+    return templates.TemplateResponse(request, "landing.html", {})
+
+
+@app.get("/coordinator", response_class=HTMLResponse)
 def dashboard(request: Request):
     return templates.TemplateResponse(request, "dashboard.html", {"s": state()})
+
+
+@app.get("/family", response_class=HTMLResponse)
+def family_page(request: Request):
+    clients = [{"id": c["id"], "name": c["name"]} for c in store.ref["clients"]]
+    return templates.TemplateResponse(request, "family.html", {"clients": clients})
+
+
+@app.get("/caregiver", response_class=HTMLResponse)
+def caregiver_page(request: Request):
+    cgs = [{"id": c["id"], "name": c["name"]} for c in store.ref["caregivers"]]
+    return templates.TemplateResponse(request, "caregiver.html", {"caregivers": cgs})
+
+
+@app.get("/phone")
+def phone_redirect():
+    return RedirectResponse("/caregiver")
 
 
 @app.get("/jobs/{job_id}", response_class=HTMLResponse)
 def job_page(request: Request, job_id: int):
     return templates.TemplateResponse(request, "job.html", {"job_id": job_id})
-
-
-@app.get("/phone", response_class=HTMLResponse)
-def phone(request: Request):
-    now = store.now()
-    counts = {}
-    for sh in store.world()["shifts"]:
-        if sh["caregiver_id"] and datetime.fromisoformat(f"{sh['date']}T{sh['start']}") > now:
-            counts[sh["caregiver_id"]] = counts.get(sh["caregiver_id"], 0) + 1
-    cgs = sorted([{"id": c["id"], "name": c["name"], "n": counts.get(c["id"], 0)} for c in store.ref["caregivers"]],
-                 key=lambda c: (-c["n"], c["id"]))
-    return templates.TemplateResponse(request, "phone.html", {"caregivers": cgs})
 
 
 # ------------------------------------------------------------------ API
@@ -268,6 +298,238 @@ class Settings(BaseModel):
 
 class Clock(BaseModel):
     minutes: float = 15
+
+
+# ------------------------------------------------------------------ family and caregiver apps
+
+def visit_status(sh: dict) -> dict:
+    """How a visit looks to the family, in plain words."""
+    job = store.job_for_shift(sh["id"])
+    st = sh["status"]
+    if st == "cancelled":
+        return {"key": "cancelled", "label": "Cancelled"}
+    if st == "needs_human":
+        return {"key": "attention", "label": "The agency is arranging cover"}
+    if st == "open":
+        if job and job["status"] == "approval":
+            return {"key": "confirming", "label": "Replacement found, confirming"}
+        offers = len(store.offers(job["id"])) if job else 0
+        return {"key": "finding", "label": "Finding a caregiver" + (f" ({offers} asked so far)" if offers else "")}
+    if st == "filled" and job and job["caregiver_id"]:
+        return {"key": "replaced", "label": f"Covered by {cg_name(sh['caregiver_id'])}"}
+    if st == "filled":
+        return {"key": "confirmed", "label": f"Confirmed with {cg_name(sh['caregiver_id'])}"}
+    return {"key": "confirmed", "label": f"Confirmed with {cg_name(sh['caregiver_id'])}"}
+
+
+def area_point(sh: dict) -> tuple[float, float]:
+    """Approximate location for caregivers who aren't confirmed: about half a mile off, stable per visit."""
+    import hashlib
+    c = store.ref["clients_by_id"][sh["client_id"]]
+    h = hashlib.sha256(sh["client_id"].encode()).digest()
+    return (round(c["lat"] + (h[0] / 255 - 0.5) * 0.014, 4), round(c["lon"] + (h[1] / 255 - 0.5) * 0.016, 4))
+
+
+def _client(client_id: str) -> dict:
+    c = store.ref["clients_by_id"].get(client_id)
+    if not c:
+        raise HTTPException(404, "unknown client")
+    return c
+
+
+class VisitRequest(BaseModel):
+    date: str = Field(examples=["2027-01-13"])
+    start: str = Field(examples=["13:00"])
+    note: str = ""
+
+
+class Notes(BaseModel):
+    notes: str = Field(max_length=600)
+
+
+class Online(BaseModel):
+    online: bool
+
+
+class Reply(BaseModel):
+    accept: bool | None = None
+    text: str = ""
+
+
+class AppCancel(BaseModel):
+    reason: str = Field("", max_length=200)
+
+
+def _act(fn, *args):
+    """Run an app action now (it changes data the page shows next); turn rule refusals into 409s."""
+    with busy:
+        try:
+            return fn(*args)
+        except ValueError as e:
+            raise HTTPException(409, str(e))
+
+
+@app.get("/api/family/clients")
+def api_family_clients():
+    return [{"id": c["id"], "name": c["name"]} for c in store.ref["clients"]]
+
+
+@app.get("/api/family/{client_id}")
+def api_family(client_id: str):
+    c = _client(client_id)
+    now = store.now()
+    visits = []
+    for sh in sorted(store.world()["shifts"], key=lambda x: (x["date"], x["start"])):
+        if sh["client_id"] != client_id:
+            continue
+        end = datetime.fromisoformat(f"{sh['date']}T{sh['end']}")
+        if end < now:
+            continue
+        d = date.fromisoformat(sh["date"])
+        visits.append({"id": sh["id"], "date": sh["date"], "day": f"{d:%A}", "day_short": f"{d:%a %d %b}",
+                       "start": sh["start"], "end": sh["end"], "caregiver": cg_name(sh["caregiver_id"])
+                       if sh["caregiver_id"] else None, "status": visit_status(sh)})
+    return {"client": {"id": c["id"], "name": c["name"], "needs": c["needs"]}, "clock": store.now_s(),
+            "clock_label": f"{now:%A %d %b, %H:%M}", "notes": store.notes(client_id), "visits": visits,
+            "week": [(date.fromisoformat(store.ref["week_start"]) + timedelta(days=i)).isoformat() for i in range(7)]}
+
+
+@app.post("/api/family/{client_id}/visits")
+def api_family_request(client_id: str, v: VisitRequest, request: Request):
+    _client(client_id)
+    rate_limit(request)
+    if store.meta("engine") == "llm" and not llm_budget_left():
+        raise HTTPException(429, "Today's AI budget for this demo is used up.")
+    sid, _ = _act(service.family_request, client_id, v.date, v.start, v.note.strip()[:300])
+    return {"shift_id": sid}
+
+
+@app.post("/api/family/{client_id}/visits/{shift_id}/cancel")
+def api_family_cancel(client_id: str, shift_id: str):
+    _act(service.family_cancel, shift_id, client_id)
+    return {"cancelled": shift_id}
+
+
+@app.post("/api/family/{client_id}/notes")
+def api_family_notes(client_id: str, n: Notes):
+    _client(client_id)
+    store.set_notes(client_id, n.notes.strip())
+    store.log(None, "family", "notes_updated", {"client_id": client_id})
+    return {"saved": True}
+
+
+@app.get("/api/caregiver/{caregiver_id}/app")
+def api_caregiver_app(caregiver_id: str):
+    cg = store.ref["caregivers_by_id"].get(caregiver_id)
+    if not cg:
+        raise HTTPException(404, "unknown caregiver")
+    from . import rules as R
+    now = store.now()
+    view = store.world()
+    online = caregiver_id in store.online_ids()
+    mine, nearby = [], []
+    for sh in sorted(view["shifts"], key=lambda x: (x["date"], x["start"])):
+        start = datetime.fromisoformat(f"{sh['date']}T{sh['start']}")
+        if start <= now:
+            continue
+        d = date.fromisoformat(sh["date"])
+        base = {"id": sh["id"], "day_short": f"{d:%a %d %b}", "start": sh["start"], "end": sh["end"],
+                "hours_away": round((start - now).total_seconds() / 3600, 1)}
+        if sh["caregiver_id"] == caregiver_id:
+            c = store.ref["clients_by_id"][sh["client_id"]]
+            mine.append({**base, "client": c["name"], "lat": c["lat"], "lon": c["lon"],
+                         "miles": round(R.miles(cg, c), 1)})
+        elif sh["status"] in ("open", "needs_human") and not sh["caregiver_id"]:
+            c = store.ref["clients_by_id"][sh["client_id"]]
+            dist = R.miles(cg, c)
+            if dist > R.MAX_DISTANCE_MILES:
+                continue
+            job = store.job_for_shift(sh["id"])
+            why = R.check(view, sh, cg)
+            if job and job["caregiver_id"] == caregiver_id:
+                why = why + ["you cancelled this visit"]
+            lat, lon = area_point(sh)
+            nearby.append({**base, "miles": round(dist, 1), "lat": lat, "lon": lon, "needs": c["needs"],
+                           "urgent": (start - now) < timedelta(hours=12), "eligible": not why,
+                           "why_not": "; ".join(why), "confirming": bool(job and job["status"] == "approval")})
+    offers = []
+    for o in store.db.execute("SELECT * FROM offers WHERE caregiver_id=? AND status='sent' ORDER BY id DESC",
+                              (caregiver_id,)):
+        o = dict(o)
+        sh = store.shift(o["shift_id"])
+        job = store.job(o["job_id"])
+        if job["status"] in ("filled", "needs_human", "closed"):
+            continue
+        d = date.fromisoformat(sh["date"])
+        offers.append({"shift_id": sh["id"], "day_short": f"{d:%a %d %b}", "start": sh["start"], "end": sh["end"],
+                       "text": o["text"], "miles": round(R.miles(cg, store.ref["clients_by_id"][sh["client_id"]]), 1)})
+    return {"caregiver": {"id": cg["id"], "name": cg["name"], "lat": cg["lat"], "lon": cg["lon"],
+                          "skills": cg["skills"], "languages": cg["languages"]},
+            "online": online, "clock": store.now_s(), "clock_label": f"{now:%A %d %b, %H:%M}",
+            "mine": mine, "nearby": nearby, "offers": offers,
+            "messages": store.messages(caregiver_id=caregiver_id)[-30:]}
+
+
+@app.post("/api/caregiver/{caregiver_id}/online")
+def api_caregiver_online(caregiver_id: str, o: Online):
+    if caregiver_id not in store.ref["caregivers_by_id"]:
+        raise HTTPException(404, "unknown caregiver")
+    store.set_online(caregiver_id, o.online)
+    store.log(None, "caregiver", "went_online" if o.online else "went_offline", {"caregiver_id": caregiver_id})
+    return {"online": o.online}
+
+
+@app.post("/api/caregiver/{caregiver_id}/claim/{shift_id}")
+def api_caregiver_claim(caregiver_id: str, shift_id: str):
+    if caregiver_id not in store.ref["caregivers_by_id"]:
+        raise HTTPException(404, "unknown caregiver")
+    if caregiver_id not in store.online_ids():
+        raise HTTPException(409, "Go online to take visits.")
+    return {"result": _act(service.claim, caregiver_id, shift_id)}
+
+
+@app.post("/api/caregiver/{caregiver_id}/reply", status_code=202)
+def api_caregiver_reply(caregiver_id: str, r: Reply, request: Request):
+    if caregiver_id not in store.ref["caregivers_by_id"]:
+        raise HTTPException(404, "unknown caregiver")
+    rate_limit(request)
+    if not store.active_job_for_offer(caregiver_id):
+        raise HTTPException(409, "No open offer for you right now.")
+    run_bg(service.respond_offer, caregiver_id, bool(r.accept), r.text.strip()[:300])
+    return {"accepted": True}
+
+
+@app.post("/api/caregiver/{caregiver_id}/visits/{shift_id}/cancel", status_code=202)
+def api_caregiver_cancel(caregiver_id: str, shift_id: str, c: AppCancel, request: Request):
+    sh = store.shift(shift_id)
+    if not sh or sh["caregiver_id"] != caregiver_id:
+        raise HTTPException(409, "That visit is not yours.")
+    rate_limit(request)
+    if store.meta("engine") == "llm" and not llm_budget_left():
+        raise HTTPException(429, "Today's AI budget for this demo is used up.")
+    run_bg(service.app_cancel, caregiver_id, shift_id, c.reason.strip())
+    return {"accepted": True}
+
+
+def seed_demo() -> None:
+    """A few caregivers have already cancelled, so the map has visits that need someone."""
+    now = store.now()
+    picks, used = [], set()
+    for sh in sorted(store.world()["shifts"], key=lambda x: (x["date"], x["start"])):
+        start = datetime.fromisoformat(f"{sh['date']}T{sh['start']}")
+        if start < now + timedelta(hours=5) or sh["caregiver_id"] in used or sh["client_id"] in used \
+                or sh["date"] in used:
+            continue
+        picks.append(sh)
+        used.update([sh["caregiver_id"], sh["client_id"], sh["date"]])
+        if len(picks) == 4:
+            break
+    reasons = ["my car broke down", "running a fever", "family emergency", "my son is sick"]
+    for sh, why in zip(picks, reasons):
+        try:
+            service.app_cancel(sh["caregiver_id"], sh["id"], why)
+        except Exception as e:  # never block startup
+            store.log(None, "code", "error", {"error": f"seed: {e}"})
 
 
 @app.get("/healthz")
@@ -350,6 +612,8 @@ def api_reset(x_admin_token: str = Header(default="")):
         sim.truth.clear()
         service.sim = sim
         service.save_sim()
+    if os.getenv("SHIFTFILL_SEED", "1") == "1":
+        run_bg(seed_demo)
     return state()
 
 
@@ -408,3 +672,8 @@ def api_caregiver(caregiver_id: str):
     return {"caregiver": {"id": cg["id"], "name": cg["name"]}, "clock": store.now_s(),
             "upcoming_shifts": [shift_label(s["id"]) for s in upcoming],
             "messages": store.messages(caregiver_id=caregiver_id)}
+
+
+# A fresh database starts with a few cancelled visits, so the map and dashboards have something going on.
+if _fresh and os.getenv("SHIFTFILL_SEED", "1") == "1":
+    run_bg(seed_demo)

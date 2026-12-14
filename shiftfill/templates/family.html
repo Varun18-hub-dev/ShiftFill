@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Family · ShiftFill{% endblock %}
+{% block nav_family %}on{% endblock %}
+{% block body %}
+<main class="page">
+  <div style="display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between">
+    <div>
+      <p class="muted small">Care schedule for</p>
+      <h1 id="cname">&nbsp;</h1>
+    </div>
+    <div class="field" style="min-width:240px">
+      <label for="who">Demo: view as the family of</label>
+      <select id="who" class="input">{% for c in clients %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
+    </div>
+  </div>
+
+  <div class="cols" style="margin-top:26px">
+    <section aria-label="Visits">
+      <div id="next"></div>
+      <div id="days"></div>
+    </section>
+
+    <aside class="stack">
+      <section class="panel" aria-labelledby="req-h">
+        <h2 id="req-h">Ask for an extra visit</h2>
+        <div class="stack">
+          <div class="field"><label>Day</label><div class="picker" id="dayPick" role="group" aria-label="Day"></div></div>
+          <div class="field"><label>Time</label>
+            <div class="seg" id="timePick" role="group" aria-label="Time">
+              <button type="button" data-v="08:00" aria-pressed="true">Morning<br><span class="small muted">8–12</span></button>
+              <button type="button" data-v="13:00" aria-pressed="false">Afternoon<br><span class="small muted">1–5</span></button>
+              <button type="button" data-v="18:00" aria-pressed="false">Evening<br><span class="small muted">6–10</span></button>
+            </div></div>
+          <div class="field"><label for="reqNote">Anything the caregiver should know? (optional)</label>
+            <input id="reqNote" class="input" maxlength="200" placeholder="e.g. Mum prefers someone who speaks Spanish"></div>
+          <button class="btn primary" id="reqBtn" style="width:100%">Request this visit</button>
+          <p class="muted small">We'll find a caregiver who meets your family member's care needs and show you here when it's confirmed.</p>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="notes-h">
+        <h2 id="notes-h">What caregivers should know</h2>
+        <p class="muted small" style="margin-top:6px">Preferences are used when choosing who to send: people they like, people to avoid, languages.</p>
+        <textarea id="notes" class="input" style="margin-top:12px" maxlength="600" placeholder="e.g. Mrs. Walker loves Carmen. Please don't send anyone who is often late."></textarea>
+        <button class="btn" id="saveNotes" style="margin-top:10px">Save preferences</button>
+      </section>
+    </aside>
+  </div>
+</main>
+{% endblock %}
+{% block script %}
+<script>
+const who=document.getElementById('who');
+who.value=remember('sf_family')||who.value;
+let data=null,pickDay=null,pickTime='08:00',notesDirty=false;
+const STEPS={finding:1,confirming:2,attention:1,replaced:3,confirmed:3};
+
+function hero(v){
+  if(!v) return `<div class="panel"><h2>No more visits this week</h2><p class="muted" style="margin-top:8px">Ask for an extra visit on the right.</p></div>`;
+  const k=v.status.key, step=STEPS[k]||3;
+  const cls=k==='finding'||k==='confirming'?'finding':k==='attention'?'attention':'';
+  const who=k==='confirmed'?`${esc(v.caregiver)} is coming`:k==='replaced'?`${esc(v.caregiver)} is covering this visit`:esc(v.status.label);
+  const track=(k==='confirmed')?'':`<div><div class="track"><i class="on"></i><i class="${step>=2?'on':''}"></i><i class="${step>=3?'on':''}"></i></div>
+     <div class="track-labels"><span>Looking</span><span>Confirming</span><span>Covered</span></div></div>`;
+  return `<div class="next ${cls}"><span class="small" style="opacity:.85">Next visit</span>
+     <div class="when">${esc(v.day)}, ${v.start}–${v.end}</div><div class="who">${who}</div>${track}</div>`;
+}
+function row(v){
+  const can=v.status.key!=='cancelled';
+  return `<div class="visit"><div class="time">${v.start}<small>until ${v.end}</small></div>
+    <div><span class="pill ${v.status.key}">${esc(v.status.label)}</span></div>
+    <div class="actions">${can?`<button class="btn sm quiet" onclick="cancelVisit('${v.id}','${esc(v.day_short)} ${v.start}')">Cancel visit</button>`:''}</div></div>`;
+}
+async function load(){
+  data=await api('/api/family/'+who.value);
+  setClock(data.clock_label);
+  document.getElementById('cname').textContent=data.client.name;
+  const live=data.visits.filter(v=>v.status.key!=='cancelled');
+  document.getElementById('next').innerHTML=hero(live[0]);
+  const byDay={};data.visits.slice(live[0]&&data.visits[0]===live[0]?1:0).forEach(v=>(byDay[v.day_short]=byDay[v.day_short]||[]).push(v));
+  document.getElementById('days').innerHTML=Object.keys(byDay).length?Object.entries(byDay).map(([d,vs])=>`<div class="day"><h3>${esc(d)}</h3>${vs.map(row).join('')}</div>`).join('')
+     :'<p class="empty">Nothing else scheduled this week.</p>';
+  if(!notesDirty) document.getElementById('notes').value=data.notes||'';
+  const now=new Date(data.clock);
+  document.getElementById('dayPick').innerHTML=data.week.map(d=>{const dt=new Date(d+'T00:00');const past=dt<new Date(now.toDateString());
+    return `<button type="button" data-v="${d}" aria-pressed="${pickDay===d}" ${past?'disabled':''}><span>${dt.toLocaleDateString('en-US',{weekday:'short'})}</span><b>${dt.getDate()}</b></button>`}).join('');
+  if(!pickDay||document.querySelector(`#dayPick [data-v="${pickDay}"]:disabled`)){const first=document.querySelector('#dayPick button:not(:disabled)');if(first){pickDay=first.dataset.v;first.setAttribute('aria-pressed','true')}}
+}
+document.getElementById('dayPick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;pickDay=b.dataset.v;document.querySelectorAll('#dayPick button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+document.getElementById('timePick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pickTime=b.dataset.v;document.querySelectorAll('#timePick button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+document.getElementById('reqBtn').onclick=async e=>{e.target.disabled=true;try{await api(`/api/family/${who.value}/visits`,{date:pickDay,start:pickTime,note:document.getElementById('reqNote').value});document.getElementById('reqNote').value='';toast('Visit requested. We\'re finding a caregiver.');await load()}finally{e.target.disabled=false}};
+document.getElementById('notes').addEventListener('input',()=>notesDirty=true);
+document.getElementById('saveNotes').onclick=async()=>{await api(`/api/family/${who.value}/notes`,{notes:document.getElementById('notes').value});notesDirty=false;toast('Preferences saved')};
+async function cancelVisit(id,label){if(!confirm(`Cancel the visit on ${label}?`))return;await api(`/api/family/${who.value}/visits/${id}/cancel`,{});toast('Visit cancelled');load()}
+who.onchange=()=>{remember('sf_family',who.value);notesDirty=false;pickDay=null;load()};
+load();setInterval(load,4000);
+</script>
+{% endblock %}

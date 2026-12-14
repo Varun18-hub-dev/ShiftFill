@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Caregiver · ShiftFill{% endblock %}
+{% block nav_cg %}on{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+<script src="/static/vendor/leaflet/leaflet.js"></script>
+{% endblock %}
+{% block body %}
+<main class="cg-shell">
+  <div class="cg-map-wrap">
+    <div id="map" aria-label="Map of visits near you"></div>
+    <div class="need-count" id="needCount" hidden></div>
+    <div class="offline-veil" id="veil" hidden><div><h2>You're offline</h2>
+      <p class="muted">Go online to see visits that need someone near you, and to get offers in the app.</p></div></div>
+  </div>
+  <aside class="cg-side">
+    <div class="presence">
+      <div class="me">
+        <label for="who" class="small muted">Demo: you are</label>
+        <select id="who" class="input" style="min-height:38px;padding:6px 10px;margin-top:2px">{% for c in caregivers %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
+      </div>
+      <button class="switch" id="sw" role="switch" aria-checked="false" aria-label="Online">Offline</button>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-t="nearby" aria-selected="true">Nearby<span class="count" id="cNear" hidden></span></button>
+      <button role="tab" data-t="offers" aria-selected="false">Offers<span class="count" id="cOff" hidden></span></button>
+      <button role="tab" data-t="mine" aria-selected="false">My visits</button>
+      <button role="tab" data-t="chat" aria-selected="false">Messages</button>
+    </div>
+    <div id="pane"></div>
+  </aside>
+</main>
+{% endblock %}
+{% block script %}
+<script>
+const who=document.getElementById('who');who.value=remember('sf_cg')||who.value;
+let tab='nearby',d=null,sel=null,map,layer,homeMarker,fitted=false;
+
+map=L.map('map',{zoomControl:false,attributionControl:true}).setView([32.78,-96.8],11);
+L.control.zoom({position:'bottomleft'}).addTo(map);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:18,
+  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>'}).addTo(map);
+layer=L.layerGroup().addTo(map);
+
+function pin(cls,text){return L.divIcon({className:'pin '+cls,html:`<span>${esc(text)}</span>`,iconSize:null})}
+function when(v){return `${esc(v.day_short)}, ${v.start}–${v.end}`}
+function soon(h){if(h<1)return 'starts within the hour';if(h<24)return `starts in ${Math.round(h)} h`;const n=Math.round(h/24);return n===1?'in 1 day':`in ${n} days`}
+
+function drawMap(){
+  layer.clearLayers();
+  const c=d.caregiver;
+  if(homeMarker)homeMarker.remove();
+  homeMarker=L.marker([c.lat,c.lon],{icon:L.divIcon({className:'',html:'<div class="home-dot" title="Your home"></div>',iconSize:[18,18]})}).addTo(map).bindTooltip('Your home');
+  const pts=[[c.lat,c.lon]];
+  if(d.online){
+    d.nearby.forEach(v=>{const m=L.marker([v.lat,v.lon],{icon:pin(v.eligible?(v.urgent?'urgent':''):'no',v.eligible?v.start:v.start+' (not for you)')}).addTo(layer);
+      m.on('click',()=>{sel=v.id;tab='nearby';render()});if(v.eligible)pts.push([v.lat,v.lon])});
+  }
+  d.mine.forEach(v=>{L.marker([v.lat,v.lon],{icon:pin('mine',v.day_short.slice(0,3)+' '+v.start)}).addTo(layer).bindTooltip(`Your visit: ${esc(v.client)}`)});
+  if(!fitted&&pts.length>1){map.fitBounds(pts,{padding:[60,60],maxZoom:13});fitted=true}else if(!fitted){map.setView(pts[0],12);fitted=true}
+  const n=d.nearby.filter(v=>v.eligible).length,u=d.nearby.filter(v=>v.eligible&&v.urgent).length;
+  const nc=document.getElementById('needCount');nc.hidden=!d.online;
+  nc.innerHTML=`<b>${n}</b>${n===1?'visit needs':'visits need'} someone near you${u?`<div class="small muted">${u} start within 12 hours</div>`:''}`;
+  document.getElementById('veil').hidden=d.online;
+}
+
+function nearbyPane(){
+  if(!d.online)return `<div class="list"><p class="empty">Go online to see visits near you.</p></div>`;
+  const ok=d.nearby.filter(v=>v.eligible),no=d.nearby.filter(v=>!v.eligible);
+  const card=v=>`<div class="job ${sel===v.id?'sel':''}" id="j-${v.id}"><div class="row"><span class="t">${when(v)}</span><span class="small muted">${soon(v.hours_away)}</span></div>
+     <div class="meta">${v.miles} miles away${v.needs.length?` · needs ${esc(v.needs.join(', ').replaceAll('_',' '))}`:''}</div>
+     ${v.eligible?(v.confirming?`<span class="pill confirming">Someone is being confirmed</span>`:`<button class="btn care" onclick="claim('${v.id}')">Take this visit</button>`):`<div class="why">Not available to you: ${esc(v.why_not)}</div>`}</div>`;
+  return `<div class="list">${ok.length?ok.map(card).join(''):'<p class="empty">No visits need you right now. We\'ll show them here as soon as one opens.</p>'}
+    ${no.length?`<details style="margin-top:16px"><summary class="small muted">${no.length} nearby visit${no.length>1?'s':''} you can't take</summary><div style="margin-top:10px">${no.map(card).join('')}</div></details>`:''}</div>`;
+}
+function offersPane(){
+  if(!d.offers.length)return `<div class="list"><p class="empty">No offers waiting. When the agency asks you to cover a visit, it shows up here.</p></div>`;
+  return `<div class="list">${d.offers.map(o=>`<div class="job offer"><div class="row"><span class="t">${when(o)}</span><span class="small muted">${o.miles} mi</span></div>
+    <p class="meta">"${esc(o.text)}"</p>
+    <div style="display:flex;gap:8px"><button class="btn primary" style="flex:1" onclick="reply(true)">Accept</button><button class="btn" style="flex:1" onclick="reply(false)">Decline</button></div>
+    <form onsubmit="event.preventDefault();reply(null,this.q.value);this.q.value=''" style="display:flex;gap:6px"><input name="q" class="input" placeholder="Or reply in your own words" maxlength="300"><button class="btn sm">Send</button></form></div>`).join('')}</div>`;
+}
+function minePane(){
+  if(!d.mine.length)return `<div class="list"><p class="empty">No visits booked for the rest of the week.</p></div>`;
+  return `<div class="list">${d.mine.map(v=>`<div class="job"><div class="row"><span class="t">${when(v)}</span><span class="small muted">${v.miles} mi</span></div>
+    <div class="meta">${esc(v.client)}</div><button class="btn sm danger" style="justify-self:start" onclick="cancelMine('${v.id}','${esc(when(v))}')">I can't make it</button></div>`).join('')}</div>`;
+}
+function chatPane(){
+  return `<div class="chat">${d.messages.length?d.messages.map(m=>`<div class="bubble ${m.direction==='in'?'me':''}">${esc(m.text)}<small>${m.ts.slice(5).replace('T',' ')}</small></div>`).join(''):'<p class="empty">No messages yet.</p>'}
+    <form onsubmit="event.preventDefault();sms(this.t.value);this.t.value=''" style="display:flex;gap:6px;margin-top:8px"><input name="t" class="input" placeholder="Text the agency" maxlength="300"><button class="btn primary sm">Send</button></form></div>`;
+}
+function render(){
+  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab));
+  const n=d.online?d.nearby.filter(v=>v.eligible).length:0;
+  const cn=document.getElementById('cNear');cn.hidden=!n;cn.textContent=n;
+  const co=document.getElementById('cOff');co.hidden=!d.offers.length;co.textContent=d.offers.length;
+  const sw=document.getElementById('sw');sw.setAttribute('aria-checked',d.online);sw.textContent=d.online?'Online':'Offline';
+  const pane=document.getElementById('pane');
+  const active=document.activeElement&&pane.contains(document.activeElement)&&document.activeElement.tagName==='INPUT';
+  if(!active)pane.innerHTML={nearby:nearbyPane,offers:offersPane,mine:minePane,chat:chatPane}[tab]();
+  if(sel){const el=document.getElementById('j-'+sel);if(el)el.scrollIntoView({block:'nearest'})}
+}
+async function load(){d=await api(`/api/caregiver/${who.value}/app`);setClock(d.clock_label);drawMap();render()}
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.t;sel=null;render()};
+document.getElementById('sw').onclick=async()=>{await api(`/api/caregiver/${who.value}/online`,{online:!d.online});toast(d.online?'You\'re offline':'You\'re online. Visits near you are on the map.');load()};
+async function claim(id){const r=await api(`/api/caregiver/${who.value}/claim/${id}`,{});toast(r.result==='confirmed'?'It\'s yours. See My visits.':'Request sent. The agency will confirm shortly.');load()}
+async function reply(accept,text){await api(`/api/caregiver/${who.value}/reply`,{accept:accept,text:text||''});toast(accept===true?'Accepted. Waiting for the agency to confirm.':accept===false?'Declined. Thanks for letting us know.':'Reply sent');setTimeout(load,800)}
+async function cancelMine(id,label){const why=prompt(`Cancel ${label}? Tell the agency why (optional):`);if(why===null)return;await api(`/api/caregiver/${who.value}/visits/${id}/cancel`,{reason:why});toast('Cancelled. We\'re finding cover.');setTimeout(load,800)}
+async function sms(t){if(!t.trim())return;await api('/api/sms/inbound',{caregiver_id:who.value,text:t});setTimeout(load,800)}
+who.onchange=()=>{remember('sf_cg',who.value);fitted=false;sel=null;load()};
+load();setInterval(load,4000);
+</script>
+{% endblock %}

@@ -83,6 +83,10 @@ TOOLS = [
 ]
 
 
+DONE = ("filled", "needs_human", "closed")
+BLOCKS = {"08:00": "12:00", "13:00": "17:00", "18:00": "22:00"}
+
+
 class Stop(Exception):
     """A tool ended the agent's turn (waiting, approval needed, filled, escalated)."""
 
@@ -151,7 +155,7 @@ class Service:
         s.log(job_id, "coordinator", f"{a['kind']}_{'approved' if approved else 'rejected'}",
               {"caregiver_id": p["caregiver_id"], "note": note})
         job = s.job(job_id)
-        if job["status"] in ("filled", "needs_human"):
+        if job["status"] in DONE:
             return
         if a["kind"] == "offer":
             offer = s.offer_for(job_id, p["caregiver_id"])
@@ -201,7 +205,7 @@ class Service:
             if j["wake_at"] and datetime.fromisoformat(j["wake_at"]) <= s.now():
                 self._resume(j["id"], timed_out=True)
         for j in s.jobs():
-            if j["status"] in ("filled", "needs_human") or not j["shift_id"]:
+            if j["status"] in DONE or not j["shift_id"]:
                 continue
             sh = s.shift(j["shift_id"])
             start = datetime.fromisoformat(f"{sh['date']}T{sh['start']}")
@@ -216,7 +220,7 @@ class Service:
         for j in self.store.jobs():
             if j["status"] == "waiting" and j["wake_at"]:
                 times.append(datetime.fromisoformat(j["wake_at"]))
-            if j["status"] not in ("filled", "needs_human") and j["shift_id"]:
+            if j["status"] not in DONE and j["shift_id"]:
                 sh = self.store.shift(j["shift_id"])
                 times.append(datetime.fromisoformat(f"{sh['date']}T{sh['start']}")
                              - timedelta(minutes=DEADLINE_BEFORE_START_MIN))
@@ -234,7 +238,7 @@ class Service:
     def _resume(self, job_id: int, timed_out: bool = False) -> None:
         s = self.store
         job = s.job(job_id)
-        if job["status"] in ("filled", "needs_human", "approval"):
+        if job["status"] in ("filled", "needs_human", "closed", "approval"):
             return
         replies = self._reply_lines(job_id)
         lines = [f"Now: {s.now():%a %d %b %H:%M}.", *replies]
@@ -365,6 +369,126 @@ class Service:
             self.store.log(job_id, "guardrail", "blocked", {"tool": name, "args": args, "why": out["refused"]})
         return out
 
+    # ================================================================ app actions (caregiver and family apps)
+
+    def app_cancel(self, caregiver_id: str, shift_id: str, reason: str = "") -> int:
+        """A caregiver cancels one of their visits in the app. No guessing: the visit is known."""
+        s = self.store
+        sh = s.shift(shift_id)
+        if not sh or sh["caregiver_id"] != caregiver_id:
+            raise ValueError("that visit is not yours")
+        if datetime.fromisoformat(f"{sh['date']}T{sh['start']}") <= s.now():
+            raise ValueError("that visit has already started")
+        text = f"Cancelled in the app" + (f": {reason}" if reason else "")
+        job_id = s.create_job(caregiver_id, text, s.meta("engine", "rules"))
+        s.add_message(caregiver_id, "in", text, job_id)
+        s.unseen_replies(job_id)
+        s.log(job_id, "caregiver", "new_text", {"caregiver_id": caregiver_id, "text": text})
+        self.call_tool(job_id, "open_shift", {"shift_id": shift_id})
+        self._run(job_id, f"Now: {s.now():%A %d %b %Y %H:%M}. Autonomy mode: {MODES[s.meta('mode')]}.\n"
+                          f"Caregiver {caregiver_id} cancelled {_fmt_shift(s, sh)} in the app ({reason or 'no reason'}). "
+                          f"The shift is already open. Get it covered: list_candidates, then send offers.")
+        return job_id
+
+    def family_request(self, client_id: str, day: str, start: str, note: str = "") -> tuple[str, int]:
+        """The client's family asks for an extra visit. It starts open, and the agent finds someone."""
+        s = self.store
+        if client_id not in s.ref["clients_by_id"]:
+            raise ValueError("unknown client")
+        if start not in BLOCKS:
+            raise ValueError("visits start at 08:00, 13:00 or 18:00")
+        when = datetime.fromisoformat(f"{day}T{start}")
+        if when <= s.now() + timedelta(hours=2):
+            raise ValueError("visits must be requested at least 2 hours ahead")
+        if when.date() > (datetime.fromisoformat(s.ref["week_start"]) + timedelta(days=6)).date():
+            raise ValueError("the demo schedule only covers this week")
+        if any(x["client_id"] == client_id and x["date"] == day and x["start"] == start and x["status"] != "cancelled"
+               for x in s.world()["shifts"]):
+            raise ValueError("there is already a visit at that time")
+        sid = s.add_shift(client_id, day, start, BLOCKS[start])
+        if note:
+            old = s.notes(client_id)
+            s.set_notes(client_id, (old + " " if old else "") + note)
+        text = f"Family requested a visit on {when:%a %d %b} {start}"
+        job_id = s.create_job(None, text, s.meta("engine", "rules"))
+        s.update_job(job_id, shift_id=sid)
+        s.log(job_id, "family", "visit_requested", {"client_id": client_id, "shift_id": sid})
+        self._run(job_id, f"Now: {s.now():%A %d %b %Y %H:%M}. Autonomy mode: {MODES[s.meta('mode')]}.\n"
+                          f"The family of {s.ref['clients_by_id'][client_id]['name']} requested a new visit: "
+                          f"{_fmt_shift(s, s.shift(sid))}. It is open. Get it covered: list_candidates, then send offers.")
+        return sid, job_id
+
+    def family_cancel(self, shift_id: str, client_id: str) -> None:
+        s = self.store
+        sh = s.shift(shift_id)
+        if not sh or sh["client_id"] != client_id:
+            raise ValueError("that visit is not on this client's schedule")
+        if sh["status"] == "cancelled":
+            raise ValueError("already cancelled")
+        if datetime.fromisoformat(f"{sh['date']}T{sh['start']}") <= s.now():
+            raise ValueError("that visit has already started")
+        d = date.fromisoformat(sh["date"])
+        if sh["caregiver_id"]:
+            s.add_message(sh["caregiver_id"], "out",
+                          f"Heads up: the family cancelled the {d:%a %d %b} {sh['start']}-{sh['end']} visit. "
+                          f"You're free at that time.")
+        job = s.job_for_shift(shift_id)
+        if job and job["status"] not in DONE:
+            for o in s.offers(job["id"]):
+                if o["status"] in ("sent", "pending_approval", "accepted"):
+                    s.update_offer(o["id"], status="withdrawn")
+                    s.add_message(o["caregiver_id"], "out", "Thanks! This visit is no longer needed.", job["id"])
+            for a in s.approvals(job_id=job["id"]):
+                s.decide_approval(a["id"], False, "system", "family cancelled the visit")
+            s.update_job(job["id"], status="closed", outcome="family cancelled the visit", wake_at=None)
+        s.update_shift(shift_id, status="cancelled", caregiver_id=None)
+        s.log(job["id"] if job else None, "family", "visit_cancelled", {"shift_id": shift_id})
+
+    def respond_offer(self, caregiver_id: str, accept: bool, text: str = "") -> int:
+        """Accept or decline an offer with a button in the app; it arrives like any reply."""
+        job_id = self.store.active_job_for_offer(caregiver_id)
+        if not job_id:
+            raise ValueError("no open offer for you right now")
+        msg = text or ("Yes, I'll take it (accepted in the app)" if accept else "Sorry, I can't (declined in the app)")
+        return self.inbound_sms(caregiver_id, msg)
+
+    def claim(self, caregiver_id: str, shift_id: str) -> str:
+        """A caregiver picks an open visit from the map. Same hard rules; the coordinator still confirms."""
+        s = self.store
+        sh = s.shift(shift_id)
+        if not sh or sh["status"] not in ("open", "needs_human") or sh["caregiver_id"]:
+            raise ValueError("that visit is no longer open")
+        job = s.job_for_shift(shift_id)
+        canceller = job["caregiver_id"] if job else None
+        if caregiver_id == canceller:
+            raise ValueError("you cancelled this visit")
+        why = rules.check(s.world(), sh, s.ref["caregivers_by_id"][caregiver_id])
+        if why:
+            raise ValueError("you can't take this visit: " + "; ".join(why))
+        if job and job["status"] == "approval":
+            raise ValueError("someone is already being confirmed for this visit")
+        if not job or job["status"] in DONE:
+            job_id = s.create_job(None, "Claimed from the map", s.meta("engine", "rules"))
+            s.update_job(job_id, shift_id=shift_id, status="running")
+            s.update_shift(shift_id, status="open")
+        else:
+            job_id = job["id"]
+        offer = s.offer_for(job_id, caregiver_id)
+        if offer:
+            s.update_offer(offer["id"], status="accepted", reply="Claimed in the app", replied_at=s.now_s())
+        else:
+            oid = s.add_offer(job_id, shift_id, caregiver_id, "Claimed from the map", "sent")
+            s.update_offer(oid, status="accepted", reply="Claimed in the app", replied_at=s.now_s())
+        s.add_message(caregiver_id, "in", "I'll take this visit (claimed from the map)", job_id)
+        s.unseen_replies(job_id)
+        s.log(job_id, "caregiver", "claimed", {"caregiver_id": caregiver_id, "shift_id": shift_id})
+        if s.meta("mode") == "auto":
+            self._finalize(job_id, caregiver_id)
+            return "confirmed"
+        s.add_approval(job_id, "assign", {"caregiver_id": caregiver_id, "shift_id": shift_id})
+        s.update_job(job_id, status="approval", wake_at=None)
+        return "waiting for the coordinator"
+
     def _job_shift(self, job_id: int) -> dict:
         job = self.store.job(job_id)
         if not job["shift_id"]:
@@ -408,9 +532,11 @@ class Service:
         s = self.store
         sh = self._job_shift(job_id)
         status = {o["caregiver_id"]: o["status"] for o in s.offers(job_id)}
+        online = s.online_ids()
         rows = []
         for c in self._allowed(job_id):
-            rows.append(f"{c['id']} {c['name']} | knows client: {'yes' if c['worked_with_client'] else 'no'} | "
+            rows.append(f"{c['id']} {c['name']}{' (online in the app now)' if c['id'] in online else ''} | "
+                        f"knows client: {'yes' if c['worked_with_client'] else 'no'} | "
                         f"{c['miles']} mi | {c['hours_after']:.0f}h{' OVERTIME' if c['overtime'] else ''} | "
                         f"rel {c['reliability']:.2f} | {'/'.join(c['languages'])} | offer: {status.get(c['id'], 'none')}")
         return {"shift": _fmt_shift(s, sh), "client_notes": s.notes(sh["client_id"]) or "(none)",
@@ -457,7 +583,7 @@ class Service:
         s = self.store
         s.update_offer(offer["id"], status="sent", sent_at=s.now_s())
         s.add_message(offer["caregiver_id"], "out", offer["text"], job_id)
-        if self.sim:
+        if self.sim and offer["caregiver_id"] not in s.online_ids():
             self.sim.on_offer(s.world(), s.shift(offer["shift_id"]), offer["caregiver_id"], job_id, s.now())
             self.save_sim()
 
@@ -469,7 +595,7 @@ class Service:
             raise ValueError("you can only message caregivers with an open offer")
         text = self._clean_text(sh, text)
         s.add_message(caregiver_id, "out", text, job_id)
-        if self.sim:
+        if self.sim and caregiver_id not in s.online_ids():
             self.sim.on_agent_message(caregiver_id, job_id, s.now())
             self.save_sim()
         return {"sent": True}
@@ -521,7 +647,7 @@ class Service:
     def _escalate(self, job_id: int, reason: str, actor: str) -> None:
         s = self.store
         job = s.job(job_id)
-        if job["status"] in ("filled", "needs_human"):
+        if job["status"] in DONE:
             raise Stop("job already closed")
         for o in s.offers(job_id):
             if o["status"] in ("sent", "pending_approval", "accepted"):
@@ -533,7 +659,7 @@ class Service:
             s.decide_approval(a["id"], False, "system", "job escalated")
         if job["shift_id"]:
             s.update_shift(job["shift_id"], status="needs_human")
-        else:  # nothing was opened: tell the sender a person will follow up
+        elif job["caregiver_id"]:  # nothing was opened: tell the sender a person will follow up
             s.add_message(job["caregiver_id"], "out",
                           "Thanks for your message. A coordinator will get back to you shortly.", job_id)
         s.update_job(job_id, status="needs_human", outcome=reason, wake_at=None)

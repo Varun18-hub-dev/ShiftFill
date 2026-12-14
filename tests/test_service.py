@@ -194,3 +194,68 @@ def test_simulated_replies_survive_a_restart(tmp_path):
     sh = st2.shift(st2.job(job)["shift_id"])
     svc2.tick(until=datetime.fromisoformat(f"{sh['date']}T{sh['start']}"))
     assert st2.job(job)["status"] in ("filled", "needs_human")
+
+
+# ---------------------------------------------------------------- family and caregiver apps
+
+def future_shift_of(st, caregiver_id=None):
+    now = st.now()
+    for s in sorted(st.world()["shifts"], key=lambda x: (x["date"], x["start"])):
+        if datetime.fromisoformat(f"{s['date']}T{s['start']}") > now + timedelta(hours=6) and \
+                (caregiver_id is None or s["caregiver_id"] == caregiver_id) and s["caregiver_id"]:
+            return s
+
+
+def test_app_cancel_opens_exact_shift_and_claim_needs_approval():
+    st, svc, _ = setup(mode="approve_assignment", engine="rules")
+    sh = future_shift_of(st)
+    job = svc.app_cancel(sh["caregiver_id"], sh["id"], "flu")
+    assert st.job(job)["shift_id"] == sh["id"] and st.shift(sh["id"])["status"] == "open"
+    allowed, excluded = rules.filter_candidates(st.world(), st.shift(sh["id"]))
+    taker = next(c["id"] for c in allowed if c["id"] != sh["caregiver_id"])
+    assert svc.claim(taker, sh["id"]) == "waiting for the coordinator"
+    with pytest.raises(ValueError):  # a second person can't jump in while one is being confirmed
+        svc.claim(next(c["id"] for c in allowed if c["id"] not in (taker, sh["caregiver_id"])), sh["id"])
+    svc.decide(st.approvals()[0]["id"], True)
+    assert st.shift(sh["id"])["caregiver_id"] == taker and st.job(job)["status"] == "filled"
+
+
+def test_claim_respects_hard_rules_and_canceller():
+    st, svc, _ = setup(engine="rules")
+    sh = future_shift_of(st)
+    svc.app_cancel(sh["caregiver_id"], sh["id"], "")
+    _, excluded = rules.filter_candidates(st.world(), st.shift(sh["id"]))
+    bad = next(k for k in excluded if k != sh["caregiver_id"])
+    with pytest.raises(ValueError, match="can't take"):
+        svc.claim(bad, sh["id"])
+    with pytest.raises(ValueError, match="you cancelled"):
+        svc.claim(sh["caregiver_id"], sh["id"])
+
+
+def test_family_request_and_cancel():
+    st, svc, _ = setup(engine="rules", sim=CaregiverSimulator("f"))
+    client = st.ref["clients"][0]["id"]
+    day = (st.now() + timedelta(days=1)).date().isoformat()
+    free = next(b for b in ("08:00", "13:00", "18:00") if not any(
+        x["client_id"] == client and x["date"] == day and x["start"] == b for x in st.world()["shifts"]))
+    sid, job = svc.family_request(client, day, free, "prefers Spanish")
+    assert st.shift(sid)["status"] == "open" and "Spanish" in st.notes(client)
+    with pytest.raises(ValueError):
+        svc.family_request(client, day, free)  # same slot twice
+    with pytest.raises(ValueError):
+        svc.family_request(client, day, "09:30")
+    svc.family_cancel(sid, client)
+    assert st.shift(sid)["status"] == "cancelled" and st.job(job)["status"] == "closed"
+    assert all(o["status"] != "sent" for o in st.offers(job))
+
+
+def test_online_caregivers_are_real_people_so_the_simulator_stays_quiet():
+    st, svc, _ = setup(mode="auto", engine="rules", sim=CaregiverSimulator("o"))
+    for c in st.ref["caregivers"]:
+        st.set_online(c["id"], True)
+    sh = future_shift_of(st)
+    job = svc.app_cancel(sh["caregiver_id"], sh["id"], "")
+    assert st.offers(job) and not svc.sim.pending
+    cg = st.offers(job)[0]["caregiver_id"]
+    svc.respond_offer(cg, True)
+    assert st.job(job)["status"] == "filled" and st.shift(sh["id"])["caregiver_id"] == cg

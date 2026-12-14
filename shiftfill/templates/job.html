@@ -1,21 +1,27 @@
 {% extends "base.html" %}
+{% block title %}Job #{{ job_id }} · ShiftFill{% endblock %}
+{% block nav_coord %}on{% endblock %}
 {% block body %}
-<p><a href="/">← Coordinator</a></p>
-<div class="card"><h2>Job #{{ job_id }}</h2><div id="head"></div></div>
-<div class="grid">
- <div class="card"><h2>Timeline (audit log)</h2><ul class="feed" id="tl"></ul></div>
- <div><div class="card"><h2>Offers</h2><table><thead><tr><th>Caregiver</th><th>Status</th><th>Reply</th></tr></thead><tbody id="offers"></tbody></table></div>
- <div class="card"><h2>Texts</h2><ul class="feed" id="msgs"></ul></div></div>
-</div>
+<main class="page wide">
+  <a href="/coordinator" class="small">Back to the agency dashboard</a>
+  <section class="panel" style="margin-top:12px"><h1 style="font-size:28px">Job #{{ job_id }}</h1><div id="head" style="margin-top:10px"></div></section>
+  <div class="cols" style="margin-top:22px">
+    <section class="panel"><h2>Everything that happened</h2><ul class="feed" id="tl"></ul></section>
+    <div class="stack">
+      <section class="panel"><h2>Who was asked</h2><table class="table"><thead><tr><th>Caregiver</th><th>Status</th><th>Their answer</th></tr></thead><tbody id="offers"></tbody></table></section>
+      <section class="panel"><h2>Messages</h2><div id="msgs" class="chat" style="padding:0"></div></section>
+    </div>
+  </div>
+</main>
 {% endblock %}
 {% block script %}
 <script>
-async function render(){const d=await api('/api/jobs/{{ job_id }}');const j=d.job;
-document.getElementById('head').innerHTML=`<span class="chip ${j.status}">${j.status.replace('_',' ')}</span> &nbsp;From <b>${esc(j.caregiver)}</b>: “${esc(j.inbound)}”<div class="small mute" style="margin-top:4px">Shift: ${esc(j.shift)} · engine: ${j.engine} · model steps: ${j.steps} ${j.outcome?'· outcome: '+esc(j.outcome):''}</div>`;
-document.getElementById('tl').innerHTML=d.events.map(e=>`<li><span class="small mute">${e.ts.slice(11)} · ${e.actor}</span> ${esc(e.text)}</li>`).join('');
-document.getElementById('offers').innerHTML=d.offers.map(o=>`<tr><td>${esc(o.caregiver)}</td><td><span class="chip">${o.status.replace('_',' ')}</span></td><td class="small">${esc(o.reply||'')}</td></tr>`).join('')||'<tr><td colspan=3 class="empty">None yet</td></tr>';
-document.getElementById('msgs').innerHTML=d.messages.map(m=>`<li><span class="small mute">${m.ts.slice(11)} ${m.direction==='in'?'from':'to'} ${esc(m.caregiver)}</span><br>${m.direction==='in'?'💬':'📤'} ${esc(m.text)}</li>`).join('');
-document.getElementById('clock').textContent=j.updated_at.replace('T',' ');}
-render();setInterval(render,1500);
+async function render(){const d=await api('/api/jobs/{{ job_id }}');const j=d.job;setClock(j.updated_at.replace('T',' '));
+document.getElementById('head').innerHTML=`<span class="pill ${j.status}">${j.status.replace('_',' ')}</span> <span style="margin-left:8px">${j.caregiver_id?esc(j.caregiver)+': ':''}"${esc(j.inbound)}"</span>
+ <p class="small muted" style="margin-top:6px">Visit: ${esc(j.shift)} · decided by: ${j.engine==='llm'?'AI agent':'simple rules'} · agent steps: ${j.steps}${j.outcome?' · result: '+esc(j.outcome):''}</p>`;
+document.getElementById('tl').innerHTML=d.events.map(e=>`<li><span class="ts">${e.ts.slice(11)} · ${e.actor}</span>${esc(e.text)}</li>`).join('');
+document.getElementById('offers').innerHTML=d.offers.map(o=>`<tr><td>${esc(o.caregiver)}</td><td><span class="pill">${o.status.replace('_',' ')}</span></td><td class="small">${esc(o.reply||'')}</td></tr>`).join('')||'<tr><td colspan=3 class="empty">No one asked yet.</td></tr>';
+document.getElementById('msgs').innerHTML=d.messages.map(m=>`<div class="bubble ${m.direction==='in'?'':'me'}">${m.direction==='in'?esc(m.caregiver)+': ':'To '+esc(m.caregiver)+': '}${esc(m.text)}<small>${m.ts.slice(5).replace('T',' ')}</small></div>`).join('')||'<p class="empty">No messages.</p>';}
+render();setInterval(render,2000);
 </script>
 {% endblock %}

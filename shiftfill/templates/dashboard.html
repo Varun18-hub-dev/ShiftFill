@@ -1,46 +1,61 @@
-{% extends "base.html" %}{% block nav_dash %}on{% endblock %}
+{% extends "base.html" %}
+{% block title %}Agency · ShiftFill{% endblock %}
+{% block nav_coord %}on{% endblock %}
 {% block body %}
-<div class="banner">Demo agency with fake data (week of 11 Jan 2027). Open <a href="/phone" target="_blank">Caregiver phone</a> to text a cancellation as a caregiver, then watch the agent work here. The demo clock runs on its own (speed below), so replies and timeouts happen as it moves.</div>
-<div class="card"><div class="row">
-  <b>Clock:</b> <span id="clk"></span>
-  <select id="speed" onchange="set({clock_speed:this.value})" title="How fast the demo clock runs"></select>
-  <button onclick="adv(5)">+5 min</button><button onclick="adv(15)">+15 min</button><button onclick="adv(60)">+1 hour</button>
-  <span style="width:20px"></span>
-  <label>Engine <select id="engine" onchange="set({engine:this.value})"><option value="rules">Rules (no model)</option><option value="llm">LLM agent</option></select></label>
-  <label>Autonomy <select id="mode" onchange="set({mode:this.value})"></select></label>
-  <label><input type="checkbox" id="sim" onchange="set({simulate_caregivers:this.checked})"> Simulated caregivers reply</label>
-  <span id="busy" class="small mute"></span>
-  <button style="margin-left:auto" onclick="resetDemo()">Reset demo</button>
-</div><div id="llmwarn" class="small" style="color:var(--bad);margin-top:6px"></div></div>
-<div class="grid">
- <div>
-  <div class="card"><h2>Needs your approval</h2><div id="approvals"></div></div>
-  <div class="card"><h2>Jobs</h2><table><thead><tr><th>#</th><th>Status</th><th>From</th><th>Shift</th><th>Outcome</th></tr></thead><tbody id="jobs"></tbody></table></div>
- </div>
- <div class="card"><h2>Live agent activity</h2><ul class="feed" id="feed"></ul></div>
-</div>
+<main class="page wide">
+  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between">
+    <div><h1>Today at the agency</h1><p class="muted" style="margin-top:6px">The agent works on every cancelled or requested visit. You approve who gets it, and step in when it hands one to you.</p></div>
+    <button class="btn sm quiet" onclick="resetDemo()">Reset demo</button>
+  </div>
+
+  <section class="panel" style="margin-top:22px">
+    <div class="coord-controls">
+      <label>Demo clock <select id="speed" onchange="set({clock_speed:this.value})"></select></label>
+      <button class="btn sm" onclick="adv(15)">Skip 15 min</button><button class="btn sm" onclick="adv(60)">Skip 1 hour</button>
+      <label>Who decides <select id="engine" onchange="set({engine:this.value})"><option value="llm">AI agent</option><option value="rules">Simple rules (no AI)</option></select></label>
+      <label>Approval <select id="mode" onchange="set({mode:this.value})"></select></label>
+      <label><input type="checkbox" id="sim" onchange="set({simulate_caregivers:this.checked})"> Offline caregivers answer automatically</label>
+      <span id="busy" class="small muted"></span>
+    </div>
+    <p id="llmwarn" class="small" style="color:var(--red);margin-top:8px"></p>
+  </section>
+
+  <div class="cols" style="margin-top:22px">
+    <div class="stack">
+      <section class="panel"><h2>Waiting for you</h2><div id="approvals"></div></section>
+      <section class="panel"><h2>Visits being covered</h2>
+        <div style="overflow:auto"><table class="table"><thead><tr><th>Job</th><th>Status</th><th>Started by</th><th>Visit</th><th>Result</th></tr></thead><tbody id="jobs"></tbody></table></div></section>
+    </div>
+    <section class="panel"><h2>What the agent is doing</h2><ul class="feed" id="feed"></ul></section>
+  </div>
+</main>
 {% endblock %}
 {% block script %}
 <script>
-let modesFilled=false,speedsFilled=false;
+let filled=false;
+const STATUS={running:'Working',waiting:'Waiting for replies',approval:'Needs your approval',filled:'Covered',needs_human:'Handed to you',closed:'Closed'};
 async function render(){
- const s=await api('/api/state');
- document.getElementById('clk').textContent=s.clock_label;document.getElementById('clock').textContent=s.clock_label;
- if(!modesFilled){document.getElementById('mode').innerHTML=Object.entries(s.modes).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');modesFilled=true}
- if(!speedsFilled){document.getElementById('speed').innerHTML=Object.entries(s.clock_speeds).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');speedsFilled=true}
- document.getElementById('speed').value=s.clock_speed;document.getElementById('mode').value=s.mode;document.getElementById('engine').value=s.engine;document.getElementById('sim').checked=s.simulate_caregivers;
- document.getElementById('busy').textContent=s.busy?'⚙️ agent working…':'';
- document.getElementById('llmwarn').textContent=(s.engine==='llm'&&!s.llm_ready)?'LLM engine selected but the API key is not set on the server (see .env.example).':'';
- document.getElementById('approvals').innerHTML=s.approvals.length?s.approvals.map(a=>`<div class="ap"><b>${a.kind==='offer'?'Send offer':'Assign shift'}</b> to <b>${esc(a.caregiver)}</b> · ${esc(a.shift)} · <a href="/jobs/${a.job_id}">job #${a.job_id}</a>
-   ${a.text?`<div class="small mute">“${esc(a.text)}”</div>`:''}
-   <div class="row" style="margin-top:6px"><button class="ok" onclick="decide(${a.id},true)">Approve</button><button class="bad" onclick="decide(${a.id},false)">Reject</button><input id="note${a.id}" placeholder="note (optional)" style="flex:1"></div></div>`).join(''):'<div class="empty">Nothing waiting.</div>';
- document.getElementById('jobs').innerHTML=s.jobs.length?s.jobs.map(j=>`<tr><td><a href="/jobs/${j.id}">#${j.id}</a></td><td><span class="chip ${j.status}">${j.status.replace('_',' ')}</span></td><td>${esc(j.caregiver)}<div class="small mute">“${esc(j.inbound.slice(0,60))}”</div></td><td>${esc(j.shift)}</td><td class="small">${esc(j.outcome||'')}</td></tr>`).join(''):'<tr><td colspan=5 class="empty">No jobs yet. Text a cancellation from the Caregiver phone.</td></tr>';
- document.getElementById('feed').innerHTML=s.events.map(e=>`<li><span class="small mute">${e.ts.slice(11)} ${e.job_id?`<a href="/jobs/${e.job_id}">#${e.job_id}</a>`:''}</span> ${esc(e.text)}</li>`).join('')||'<li class="empty">Quiet.</li>';
+ const s=await api('/api/state');setClock(s.clock_label);
+ if(!filled){document.getElementById('mode').innerHTML=Object.entries(s.modes).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');
+   document.getElementById('speed').innerHTML=Object.entries(s.clock_speeds).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');filled=true}
+ document.getElementById('mode').value=s.mode;document.getElementById('engine').value=s.engine;document.getElementById('speed').value=s.clock_speed;document.getElementById('sim').checked=s.simulate_caregivers;
+ document.getElementById('busy').textContent=s.busy?'The agent is working…':'';
+ document.getElementById('llmwarn').textContent=(s.engine==='llm'&&!s.llm_ready)?'The AI agent is selected, but no API key is set on the server.':'';
+ document.getElementById('approvals').innerHTML=s.approvals.length?s.approvals.map(a=>`<div class="ask"><b>${a.kind==='offer'?'Send an offer to':'Give the visit to'} ${esc(a.caregiver)}</b>
+   <div class="small muted" style="margin:2px 0 10px">${esc(a.shift)} · <a href="/jobs/${a.job_id}">see how it got here</a></div>
+   ${a.text?`<p class="small" style="margin-bottom:10px">"${esc(a.text)}"</p>`:''}
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary sm" onclick="decide(${a.id},true)">Approve</button><button class="btn sm danger" onclick="decide(${a.id},false)">Reject</button><input id="note${a.id}" class="input" style="flex:1;min-width:140px;min-height:36px" placeholder="Reason (optional)"></div></div>`).join('')
+   :'<p class="empty">Nothing needs you right now.</p>';
+ document.getElementById('jobs').innerHTML=s.jobs.length?s.jobs.map(j=>`<tr><td><a href="/jobs/${j.id}">#${j.id}</a></td><td><span class="pill ${j.status}">${STATUS[j.status]||j.status}</span></td>
+   <td>${j.caregiver_id?esc(j.caregiver):'Family'}<div class="small muted">${esc((j.inbound||'').slice(0,70))}</div></td><td class="small">${esc(j.shift)}</td><td class="small">${esc(j.outcome||'')}</td></tr>`).join('')
+   :'<tr><td colspan=5 class="empty">No visits to cover yet.</td></tr>';
+ document.getElementById('feed').innerHTML=s.events.map(e=>`<li><span class="ts">${e.ts.slice(11)}${e.job_id?` · <a href="/jobs/${e.job_id}">#${e.job_id}</a>`:''}</span>${esc(e.text)}</li>`).join('')||'<li class="empty">Quiet so far.</li>';
 }
-async function resetDemo(){if(!confirm('Reset all demo data for everyone?'))return;const t=prompt('Admin token (leave empty if none):')||'';const r=await fetch('/api/reset',{method:'POST',headers:{'X-Admin-Token':t}});if(!r.ok){alert((await r.json()).detail);return}render()}
 async function adv(m){await api('/api/clock/advance',{minutes:m});setTimeout(render,300)}
 async function set(b){await api('/api/settings',b);render()}
-async function decide(id,ok){await api('/api/approvals/'+id,{approve:ok,note:document.getElementById('note'+id).value});setTimeout(render,300)}
-render();setInterval(render,1500);
+async function decide(id,ok){await api('/api/approvals/'+id,{approve:ok,note:document.getElementById('note'+id).value});toast(ok?'Approved':'Rejected');setTimeout(render,300)}
+async function resetDemo(){if(!confirm('Reset the whole demo for everyone?'))return;const t=prompt('Admin token (leave empty if none):')||'';
+ const r=await fetch('/api/reset',{method:'POST',headers:{'X-Admin-Token':t}});if(!r.ok){toast((await r.json()).detail,true);return}toast('Demo reset');render()}
+render();setInterval(render,2000);
 </script>
 {% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}ShiftFill: no visit left uncovered{% endblock %}
+{% block body %}
+<main class="landing">
+  <h1>When a caregiver can't make it, someone still shows up.</h1>
+  <p class="lede">ShiftFill is an AI scheduler for home-care agencies. When a visit is cancelled, it finds the right replacement within the agency's rules, asks them, reads their answer and confirms cover. Families see what's happening, and caregivers see who needs help near them.</p>
+  <div class="doors">
+    <a class="door" href="/family">
+      <h2>I arrange care for a family member</h2>
+      <p>See upcoming visits, who's coming, and what happens when plans change. Ask for an extra visit.</p>
+      <span class="go">Open the family app</span>
+    </a>
+    <a class="door care" href="/caregiver">
+      <h2>I'm a caregiver</h2>
+      <p>Go online to see visits that need someone near you on a map, take one, and answer offers.</p>
+      <span class="go">Open the caregiver app</span>
+    </a>
+    <a class="door" href="/coordinator">
+      <h2>I run the agency</h2>
+      <p>Watch the agent work, approve assignments, and step in when it hands a visit to you.</p>
+      <span class="go">Open the agency dashboard</span>
+    </a>
+  </div>
+  <div class="flow" aria-label="How a cancelled visit gets covered">
+    <div><b>A visit is cancelled</b><span>by a caregiver, in the app or by text</span></div>
+    <div><b>The agent picks who to ask</b><span>only people who meet every rule</span></div>
+    <div><b>Caregivers answer</b><span>yes, no, or "only till 11"</span></div>
+    <div><b>Cover is confirmed</b><span>after the agency approves</span></div>
+  </div>
+  <p class="demo-note" style="margin-top:40px">This is a demo agency with made-up clients and caregivers in Dallas, during the week of 11 January 2027. The clock runs faster than real time.</p>
+</main>
+{% endblock %}

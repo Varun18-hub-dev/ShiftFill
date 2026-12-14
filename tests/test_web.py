@@ -3,6 +3,7 @@ import time
 
 os.environ["SHIFTFILL_DB"] = ":memory:"
 os.environ["SHIFTFILL_TICKER"] = "0"
+os.environ["SHIFTFILL_SEED"] = "0"
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -19,7 +20,7 @@ def wait_idle():
 
 
 def test_pages_render():
-    for p in ["/", "/phone", "/docs", "/jobs/1"]:
+    for p in ["/", "/family", "/caregiver", "/coordinator", "/phone", "/docs", "/jobs/1"]:
         assert client.get(p).status_code == 200
 
 

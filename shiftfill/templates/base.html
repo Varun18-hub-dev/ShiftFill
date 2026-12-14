@@ -3,42 +3,31 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}ShiftFill{% endblock %}</title>
-<style>
-:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2433;--mute:#667085;--line:#e4e7ec;--brand:#2f5bea;--ok:#12805c;--warn:#b54708;--bad:#c01048}
-*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
-header{display:flex;align-items:center;gap:18px;padding:12px 20px;background:#101828;color:#fff}
-header a{color:#cfd6e4;text-decoration:none}header a.on,header a:hover{color:#fff}
-header .brand{font-weight:700;font-size:16px;color:#fff;margin-right:8px}
-main{max-width:1280px;margin:0 auto;padding:18px}
-.grid{display:grid;grid-template-columns:1.1fr 1fr;gap:16px}@media(max-width:900px){.grid{grid-template-columns:1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px}
-.card h2{font-size:14px;margin:0 0 10px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
-button,select,input,textarea{font:inherit}button{border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 11px;cursor:pointer}
-button.primary{background:var(--brand);border-color:var(--brand);color:#fff}button.ok{background:var(--ok);border-color:var(--ok);color:#fff}
-button.bad{background:#fff;border-color:var(--bad);color:var(--bad)}button:disabled{opacity:.5;cursor:wait}
-select,input,textarea{border:1px solid var(--line);border-radius:7px;padding:6px 8px;background:#fff}
-table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:600;font-size:12px}
-.chip{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;background:#eef2ff;color:#3538cd}
-.chip.filled{background:#ecfdf3;color:var(--ok)}.chip.needs_human{background:#fff1f3;color:var(--bad)}.chip.approval{background:#fffaeb;color:var(--warn)}
-.chip.waiting{background:#f0f9ff;color:#026aa2}.chip.running{background:#f4f3ff;color:#5925dc}
-.feed li{list-style:none;padding:6px 0;border-bottom:1px dashed var(--line)}.feed{padding:0;margin:0;max-height:560px;overflow:auto}
-.mute{color:var(--mute)}.small{font-size:12px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.ap{border:1px solid #fedf89;background:#fffcf5;border-radius:8px;padding:10px;margin-bottom:8px}
-.empty{color:var(--mute);font-style:italic}a{color:var(--brand)}
-.banner{background:#eef4ff;border:1px solid #c7d7fe;border-radius:8px;padding:8px 12px;margin-bottom:14px;font-size:13px}
-</style>
+<link rel="stylesheet" href="/static/app.css">
+{% block head %}{% endblock %}
 </head>
 <body>
-<header><span class="brand">🩺 ShiftFill</span>
-<a href="/" class="{% block nav_dash %}{% endblock %}">Coordinator</a>
-<a href="/phone" class="{% block nav_phone %}{% endblock %}">Caregiver phone</a>
-<a href="/docs">API</a>
-{% if feedback_url %}<a href="{{ feedback_url }}" target="_blank" style="background:#f79009;color:#101828;padding:3px 10px;border-radius:6px;font-weight:600">Give feedback</a>{% endif %}
-<span style="margin-left:auto" class="small" id="clock"></span></header>
-<main>{% block body %}{% endblock %}</main>
+<header class="bar">
+  <a class="brand" href="/" aria-label="ShiftFill home">
+    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#2e6b5e"/><path d="M7 13.5l4 4 8-9" stroke="#e8a92e" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    ShiftFill</a>
+  <nav aria-label="Apps">
+    <a href="/family" class="{% block nav_family %}{% endblock %}">Family</a>
+    <a href="/caregiver" class="{% block nav_cg %}{% endblock %}">Caregiver</a>
+    <a href="/coordinator" class="{% block nav_coord %}{% endblock %}">Agency</a>
+  </nav>
+  <span class="spacer"></span>
+  {% if feedback_url %}<a class="btn sm care" href="{{ feedback_url }}" target="_blank" rel="noopener">Give feedback</a>{% endif %}
+  <span class="clock" id="clock" title="Demo clock" hidden></span>
+</header>
+{% block body %}{% endblock %}
+<div id="toast" role="status" aria-live="polite"></div>
 <script>
-async function api(path, body){const r=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});const j=await r.json().catch(()=>({}));if(!r.ok){alert(j.detail||('Error '+r.status));throw new Error(j.detail)}return j}
-function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+async function api(path, body, method){const r=await fetch(path,{method:method||(body?'POST':'GET'),headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});const j=await r.json().catch(()=>({}));if(!r.ok){toast(j.detail||('Something went wrong ('+r.status+')'),true);throw new Error(j.detail)}return j}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+let _tt;function toast(m,err){const t=document.getElementById('toast');t.textContent=m;t.className='show'+(err?' err':'');clearTimeout(_tt);_tt=setTimeout(()=>t.className='',3200)}
+function setClock(label){const c=document.getElementById('clock');c.hidden=false;c.textContent='Demo time: '+label}
+function remember(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
 </script>
 {% block script %}{% endblock %}
 </body></html>

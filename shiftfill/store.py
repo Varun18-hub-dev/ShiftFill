@@ -20,8 +20,9 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS shifts (
   id TEXT PRIMARY KEY, client_id TEXT, caregiver_id TEXT, date TEXT, start TEXT, end TEXT,
-  status TEXT DEFAULT 'scheduled'             -- scheduled | open | filled | needs_human
+  status TEXT DEFAULT 'scheduled'             -- scheduled | open | filled | needs_human | cancelled
 );
+CREATE TABLE IF NOT EXISTS caregiver_status (caregiver_id TEXT PRIMARY KEY, online INTEGER DEFAULT 0, since TEXT);
 CREATE TABLE IF NOT EXISTS client_notes (client_id TEXT PRIMARY KEY, notes TEXT);
 CREATE TABLE IF NOT EXISTS jobs (
   id INTEGER PRIMARY KEY AUTOINCREMENT, caregiver_id TEXT, inbound TEXT, shift_id TEXT,
@@ -70,7 +71,8 @@ class Store:
 
     def reset(self, clock: str | None = None) -> None:
         with self.lock:
-            for t in ["shifts", "jobs", "offers", "messages", "approvals", "events", "client_notes", "meta"]:
+            for t in ["shifts", "jobs", "offers", "messages", "approvals", "events", "client_notes", "meta",
+                      "caregiver_status"]:
                 self.db.execute(f"DELETE FROM {t}")
             self.db.executemany(
                 "INSERT INTO shifts (id, client_id, caregiver_id, date, start, end) VALUES (?,?,?,?,?,?)",
@@ -127,6 +129,33 @@ class Store:
             self.db.execute(f"UPDATE shifts SET {sets} WHERE id=?", (*fields.values(), shift_id))
             self.db.commit()
 
+    def add_shift(self, client_id: str, day: str, start: str, end: str) -> str:
+        with self.lock:
+            n = self.db.execute("SELECT COUNT(*) FROM shifts").fetchone()[0] + 1
+            sid = f"SH{n:03d}"
+            while self.shift(sid):
+                n += 1
+                sid = f"SH{n:03d}"
+            self.db.execute("INSERT INTO shifts (id, client_id, caregiver_id, date, start, end, status) "
+                            "VALUES (?,?,?,?,?,?, 'open')", (sid, client_id, None, day, start, end))
+            self.db.commit()
+            return sid
+
+    def job_for_shift(self, shift_id: str) -> dict | None:
+        r = self.db.execute("SELECT id FROM jobs WHERE shift_id=? ORDER BY id DESC LIMIT 1", (shift_id,)).fetchone()
+        return self.job(r["id"]) if r else None
+
+    # ------------------------------------------------------------ caregiver presence
+
+    def set_online(self, caregiver_id: str, online: bool) -> None:
+        with self.lock:
+            self.db.execute("INSERT OR REPLACE INTO caregiver_status VALUES (?,?,?)",
+                            (caregiver_id, int(online), self.now_s()))
+            self.db.commit()
+
+    def online_ids(self) -> set[str]:
+        return {r["caregiver_id"] for r in self.db.execute("SELECT caregiver_id FROM caregiver_status WHERE online=1")}
+
     def notes(self, client_id: str) -> str:
         r = self.db.execute("SELECT notes FROM client_notes WHERE client_id=?", (client_id,)).fetchone()
         return r["notes"] if r else ""
@@ -169,7 +198,7 @@ class Store:
     def active_job_for_offer(self, caregiver_id: str) -> int | None:
         r = self.db.execute(
             "SELECT o.job_id FROM offers o JOIN jobs j ON j.id=o.job_id WHERE o.caregiver_id=? AND "
-            "o.status IN ('sent') AND j.status NOT IN ('filled','needs_human') ORDER BY o.id DESC LIMIT 1",
+            "o.status IN ('sent') AND j.status NOT IN ('filled','needs_human','closed') ORDER BY o.id DESC LIMIT 1",
             (caregiver_id,)).fetchone()
         return r["job_id"] if r else None
 

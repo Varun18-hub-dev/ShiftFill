@@ -10,7 +10,7 @@ case to a human when it should. Guardrails in the tools keep it inside the agenc
 
 All data is synthetic: a fake Dallas agency week with 40 caregivers, 26 clients and 128 shifts.
 
-![Coordinator dashboard](docs/dashboard.png)
+![Caregiver app with the map of visits that need someone](docs/caregiver.png)
 
 ## What the agent does
 
@@ -46,15 +46,20 @@ reply reading, used as the baseline and when no API key is set).
 
 ## The product
 
-- **Coordinator dashboard** (`/`): jobs, approvals with approve/reject, live agent activity, demo clock,
-  autonomy and engine settings.
-- **Job page** (`/jobs/<id>`): the full audit timeline, offers and texts.
-- **Caregiver phone** (`/phone`): act as any caregiver; cancel a shift or reply to offers like a real person.
-- **API** (`/docs`): the same actions as JSON endpoints, for automated testers.
-- State is stored in SQLite and survives restarts. Simulated caregivers can be switched off, so real
-  people answer from the phone page instead.
+Live demo: **https://shiftfill-y885.onrender.com** (fake agency, demo clock runs at 10x).
 
-![Job timeline](docs/job.png)
+Three apps share one agent and one set of rules:
+
+| App | Who | What they can do |
+|---|---|---|
+| **Family** (`/family`) | Relatives arranging care | See upcoming visits and who's coming; watch a cancelled visit go from "Finding a caregiver" to "Covered by …"; ask for an extra visit; cancel a visit; tell the agency preferences (people they like or want to avoid, languages), which the agent uses when choosing |
+| **Caregiver** (`/caregiver`) | Caregivers on their phones | Go online to see a map of visits that need someone near them (approximate area only, no client name until confirmed); take a visit from the map; accept, decline or reply to offers; cancel their own visit ("I can't make it") |
+| **Agency** (`/coordinator`) | Coordinators | Watch the agent work, approve or reject assignments, see every job's full timeline, set autonomy and the demo clock |
+
+Every action goes through the same hard rules: taking a visit from the map is refused if the caregiver is
+double-booked, unqualified, too far, over their hours or blocked by the client. Caregivers who are online
+are treated as real people, so the simulator never answers for them; offline caregivers can be simulated.
+There's also a JSON API (`/docs`) for automated testers.
 
 ## Evaluation
 
@@ -127,7 +132,7 @@ proposed that were not allowed, so no forbidden caregiver was ever offered.
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                         # 25 tests, no API key needed
+python -m pytest -q                         # 34 tests, no API key needed
 
 uvicorn shiftfill.web:app --reload          # http://127.0.0.1:8000
 ```
@@ -166,11 +171,11 @@ builds a container that serves the app on `$PORT`.
 shiftfill/service.py     agent loop, tools and guardrails, rules engine, clock and deadlines
 shiftfill/store.py       SQLite: shifts, jobs, offers, texts, approvals, audit log
 shiftfill/simulator.py   simulated caregivers with true intents
-shiftfill/web.py         FastAPI app and API; templates/ for the pages
+shiftfill/web.py         FastAPI app and API; templates/ and static/ for the three apps
 shiftfill/eval_agent.py  full-loop evaluation
 shiftfill/rules.py       hard rules, playbook, answer key
 shiftfill/llm.py         client for Groq / OpenAI / Ollama, with tool calling
 shiftfill/agent.py, eval.py   single-decision pipeline and its evaluation
 shiftfill/generate.py    synthetic agency and cases
-tests/                   25 tests: guardrails, approvals, deadlines, restart, web API
+tests/                   34 tests: guardrails, approvals, deadlines, restart, web API
 ```

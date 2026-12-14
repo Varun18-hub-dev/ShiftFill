@@ -66,6 +66,37 @@ exports it as CSV.
 
 <p><img src="docs/live_caregiver_phone.png" width="260" alt="Caregiver on a phone: the AI picked them for a request"> <img src="docs/live_family.png" width="520" alt="Family: Ravi Kumar is coming, 4.9 km away"></p>
 
+### Pilot 1: 14 December 2026, evening (Bengaluru and Doddaballapur)
+
+Friends in three places (central Bengaluru, another part of Bengaluru about 20 km away, and Doddaballapur
+about 40 km north) used the app on their own phones. Numbers from the event log up to 22:18 (names removed):
+
+| | |
+|---|---|
+| People who joined | 17 sign-ups (10 caregivers, 7 families), including a few test duplicates |
+| Care requests | 7 |
+| Accepted by a caregiver | 6 accepts across 5 visits; median **2 minutes** from request to accept |
+| Accepts that came from the AI's direct offer | **0 of 6** (all came from the map) |
+| AI offers sent | 10 |
+| Caregivers who accepted and then cancelled | 3; each time the visit reopened and the agent re-offered it within seconds |
+| Handed to a human by the agent | 4 (3 with no qualified caregiver online, 1 after 35 min without replies) |
+| Agent actions blocked by the rules | 2: the AI put the family's name in an offer text; it rewrote both offers without it |
+
+**What the pilot found, and what was changed** (each has a regression test built from the real case):
+
+1. **Nobody accepted through the AI's offer.** The pick was a small label in a list, and people took visits
+   straight from the map. Now an AI pick appears as a banner at the top with Accept / Not for me, plays a
+   sound, vibrates, shows "(1)" in the tab title and, if allowed, sends a phone notification.
+2. **A caregiver who cancelled was offered the same visit again** 5 minutes later ("he is far away"). The
+   agent only excluded the most recent canceller. Now nobody who cancelled a visit is offered it again or can
+   take it from the map.
+3. **Two caregivers cancelled saying "far" while the app showed 0.2 and 2.6 km**, which suggests a misplaced
+   location pin. Joining now requires confirming the pin, and warns when the phone's GPS is rough.
+4. **Late visits were cut at midnight** (2 hours asked for 23:15 became 23:15-23:59). Visits can now run
+   past midnight, and overnight visits count correctly for double-booking.
+
+These fixes were made after the pilot, so their effect still needs a second pilot to measure.
+
 Run it locally: `uvicorn shiftfill.liveweb:app`. The simulated demo agency is still available with
 `uvicorn shiftfill.web:app` (it's what the evaluation below uses).
 
@@ -157,7 +188,7 @@ proposed that were not allowed, so no forbidden caregiver was ever offered.
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                         # 41 tests, no API key needed
+python -m pytest -q                         # 46 tests, no API key needed
 
 uvicorn shiftfill.web:app --reload          # http://127.0.0.1:8000
 ```
@@ -203,5 +234,5 @@ shiftfill/rules.py       hard rules, playbook, answer key
 shiftfill/llm.py         client for Groq / OpenAI / Ollama, with tool calling
 shiftfill/agent.py, eval.py   single-decision pipeline and its evaluation
 shiftfill/generate.py    synthetic agency and cases
-tests/                   41 tests: guardrails, approvals, deadlines, restart, web API
+tests/                   46 tests: guardrails, approvals, deadlines, restart, web API
 ```

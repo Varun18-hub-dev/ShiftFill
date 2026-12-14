@@ -18,6 +18,7 @@
       <div class="me"><span class="small muted">Signed in as a caregiver</span><b>{{ me.name }}</b></div>
       <button class="switch" id="sw" role="switch" aria-checked="false" aria-label="Online">Offline</button>
     </div>
+    <div id="pick" aria-live="assertive"></div>
     <div class="tabs" role="tablist">
       <button role="tab" data-t="nearby" aria-selected="true">Needs care<span class="count" id="cNear" hidden></span></button>
       <button role="tab" data-t="mine" aria-selected="false">My visits<span class="count" id="cMine" hidden></span></button>
@@ -29,7 +30,8 @@
 {% endblock %}
 {% block script %}
 <script>window.CLOCK_PREFIX='';
-let tab='nearby',d=null,sel=null,fitted=false;
+let tab='nearby',d=null,sel=null,fitted=false,seenOffers=null;
+const BASE_TITLE=document.title;
 const ME=[{{ me.lat }},{{ me.lon }}];
 const map=L.map('map',{zoomControl:false}).setView(ME,13);
 L.control.zoom({position:'bottomleft'}).addTo(map);
@@ -92,9 +94,29 @@ function render(){
   if(tab==='me')document.querySelectorAll('#sk button').forEach(b=>b.onclick=()=>b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true'));
   if(sel){const el=document.getElementById('j-'+sel);if(el)el.scrollIntoView({block:'nearest'})}
 }
-async function load(){d=await api('/api/c');setClock(d.now_label);drawMap();render()}
+function chime(){try{const a=new (window.AudioContext||window.webkitAudioContext)();[0,0.18].forEach((t,i)=>{const o=a.createOscillator(),g=a.createGain();
+  o.frequency.value=i?880:660;g.gain.setValueAtTime(.0001,a.currentTime+t);g.gain.exponentialRampToValueAtTime(.25,a.currentTime+t+.02);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+t+.25);
+  o.connect(g).connect(a.destination);o.start(a.currentTime+t);o.stop(a.currentTime+t+.3)})}catch(e){}}
+function pickBanner(){
+  const picks=d.online?d.nearby.filter(v=>v.offered&&v.eligible):[];
+  document.title=picks.length?`(${picks.length}) The AI picked you · ShiftFill`:BASE_TITLE;
+  const ids=picks.map(v=>v.id).join(',');
+  const fresh=seenOffers!==null&&picks.some(v=>!seenOffers.includes(v.id));
+  if(fresh){chime();if(navigator.vibrate)navigator.vibrate([200,100,200]);
+    if('Notification' in window&&Notification.permission==='granted'&&document.hidden){try{new Notification('The AI picked you for a care visit',{body:picks[0].when+' · '+picks[0].km+' km away'})}catch(e){}}}
+  seenOffers=picks.map(v=>v.id);
+  const box=document.getElementById('pick');
+  if(box.dataset.ids===ids&&!fresh)return;
+  box.dataset.ids=ids;
+  box.innerHTML=picks.map(v=>`<div class="ai-pick ${fresh?'new':''}"><span class="small">The AI picked you for this visit</span><b>${esc(v.when)}</b>
+    <span class="small">${v.km} km away${v.needs.length?' · '+esc(v.needs.join(', ')):''}${v.note?' · "'+esc(v.note)+'"':''}</span>
+    <div style="display:flex;gap:8px"><button class="btn primary" style="flex:1" onclick="accept('${v.id}')">Accept</button><button class="btn" style="background:#fff" onclick="decline('${v.id}')">Not for me</button></div></div>`).join('');
+}
+async function load(){d=await api('/api/c');setClock(d.now_label);drawMap();pickBanner();render()}
 document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.t;sel=null;document.getElementById('pane').dataset.t='';render()};
-document.getElementById('sw').onclick=async()=>{await api('/api/c/online',{online:!d.online});toast(d.online?'You\'re offline':'You\'re online. Requests near you show up on the map.');load()};
+document.getElementById('sw').onclick=async()=>{
+  if(!d.online&&'Notification' in window&&Notification.permission==='default'){try{Notification.requestPermission()}catch(e){}}
+  await api('/api/c/online',{online:!d.online});toast(d.online?'You\'re offline':'You\'re online. Requests near you show up on the map.');load()};
 async function accept(id){const r=await api('/api/c/accept/'+id,{});toast(r.result==='confirmed'?'It\'s yours. See My visits for directions.':'Sent. Waiting for confirmation.');tab='mine';load()}
 async function decline(id){await api('/api/c/decline/'+id,{});toast('Hidden. Thanks for letting us know.');load()}
 async function cancelMine(id){const why=prompt('Cancel this visit? Tell the family why (optional):');if(why===null)return;await api('/api/c/cancel/'+id,{reason:why});toast('Cancelled. We\'re finding someone else.');setTimeout(load,800)}

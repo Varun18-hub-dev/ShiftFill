@@ -182,6 +182,11 @@ class Store:
             self.db.commit()
             return sid
 
+    def cancellers(self, shift_id: str) -> set[str]:
+        """Everyone who has cancelled this visit at some point (each cancellation starts a new job)."""
+        return {r["caregiver_id"] for r in self.db.execute(
+            "SELECT caregiver_id FROM jobs WHERE shift_id=? AND caregiver_id IS NOT NULL", (shift_id,))}
+
     def job_for_shift(self, shift_id: str) -> dict | None:
         r = self.db.execute("SELECT id FROM jobs WHERE shift_id=? ORDER BY id DESC LIMIT 1", (shift_id,)).fetchone()
         return self.job(r["id"]) if r else None

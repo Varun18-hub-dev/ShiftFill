@@ -483,8 +483,7 @@ class Service:
         if not sh or sh["status"] not in ("open", "needs_human") or sh["caregiver_id"]:
             raise ValueError("that visit is no longer open")
         job = s.job_for_shift(shift_id)
-        canceller = job["caregiver_id"] if job else None
-        if caregiver_id == canceller:
+        if caregiver_id in s.cancellers(shift_id):
             raise ValueError("you cancelled this visit")
         why = rules.check(s.world(), sh, s.ref["caregivers_by_id"][caregiver_id])
         if why:
@@ -556,8 +555,8 @@ class Service:
         s = self.store
         sh = self._job_shift(job_id)
         cands, _ = rules.filter_candidates(s.world(), sh)
-        canceller = s.job(job_id)["caregiver_id"]
-        out = [c for c in cands if c["id"] != canceller]
+        gone = s.cancellers(sh["id"]) | {s.job(job_id)["caregiver_id"]}  # never re-offer to anyone who cancelled it
+        out = [c for c in cands if c["id"] not in gone]
         if getattr(s, "live", False):  # live pilot: only people who are online in the app right now
             online = s.online_ids()
             out = [c for c in out if c["id"] in online]

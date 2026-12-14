@@ -164,14 +164,16 @@ def start_of(sh: dict) -> datetime:
 
 
 def end_of(sh: dict) -> datetime:
-    return datetime.fromisoformat(f"{sh['date']}T{sh['end']}")
+    e = datetime.fromisoformat(f"{sh['date']}T{sh['end']}")
+    return e + timedelta(days=1) if e <= start_of(sh) else e  # overnight visit
 
 
 def when(sh: dict) -> str:
     d = date.fromisoformat(sh["date"])
     today = store.now().date()
     day = "Today" if d == today else "Tomorrow" if d == today + timedelta(days=1) else f"{d:%a %d %b}"
-    return f"{day}, {sh['start']}–{sh['end']}"
+    overnight = sh["end"] <= sh["start"]
+    return f"{day}, {sh['start']}–{sh['end']}" + (" (next day)" if overnight else "")
 
 
 def name_of(pid: str | None) -> str:
@@ -431,9 +433,8 @@ def api_caregiver(sf_live: str | None = Cookie(None)):
         d = km(cg, fam)
         if sh["id"] in hidden or (d > NEARBY_KM and sh["id"] not in my_offers):
             continue  # beyond the map radius, unless the AI asked this caregiver directly
-        job = store.job_for_shift(sh["id"])
         why = R.check(view, sh, cg)
-        if job and job["caregiver_id"] == p["id"]:
+        if p["id"] in store.cancellers(sh["id"]):
             why.append("you cancelled this visit")
         lat, lon = blur(sh["id"], fam["lat"], fam["lon"])
         nearby.append({"id": sh["id"], "when": when(sh), "km": d, "lat": lat, "lon": lon,

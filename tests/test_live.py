@@ -178,3 +178,40 @@ def test_ai_offer_beyond_map_radius_is_still_shown():
     near = far.get("/api/c").json()["nearby"]
     assert [v["id"] for v in near] == [sid] and near[0]["offered"]  # the AI asked them, so they can see it
     assert far.post(f"/api/c/accept/{sid}").json()["result"] == "confirmed"
+
+
+def test_nobody_who_cancelled_a_visit_is_offered_it_again():
+    """Pilot 14 Dec: Kashif cancelled SH007 ('he is far away') and was offered it again 5 minutes later."""
+    fam = person("family", "Asha")
+    a, b, c = (person("caregiver", n, 0.01 * i, 0) for i, n in enumerate(["Kashif", "Jabbar", "Va"], 1))
+    for x in (a, b, c):
+        x.post("/api/c/online", json={"online": True})
+    sid = fam.post("/api/f/requests", json={"start": start_in(4), "hours": 1}).json()["id"]
+    wait()
+    for who in (a, b):  # two people accept and then cancel, one after the other
+        assert who.post(f"/api/c/accept/{sid}").json()["result"] == "confirmed"
+        who.post(f"/api/c/cancel/{sid}", json={"reason": "far"})
+        wait()
+    for who in (a, b):
+        v = [x for x in who.get("/api/c").json()["nearby"] if x["id"] == sid][0]
+        assert not v["eligible"] and "you cancelled" in v["why_not"] and not v["offered"]
+        assert who.post(f"/api/c/accept/{sid}").status_code == 409
+    assert [x for x in c.get("/api/c").json()["nearby"] if x["id"] == sid][0]["offered"]  # the AI went to Va
+
+
+def test_visits_can_run_past_midnight():
+    """Pilot 14 Dec: a 2-hour visit asked for 23:15 was cut to 23:15-23:59."""
+    fam = person("family", "Asha")
+    cg = person("caregiver", "Kiran", 0.01, 0)
+    cg.post("/api/c/online", json={"online": True})
+    now = liveweb.store.now()
+    start = (now + timedelta(days=1)).replace(hour=23, minute=15)
+    sid = fam.post("/api/f/requests", json={"start": start.strftime("%Y-%m-%dT%H:%M"), "hours": 2}).json()["id"]
+    sh = liveweb.store.shift(sid)
+    assert (sh["start"], sh["end"]) == ("23:15", "01:15")
+    assert "(next day)" in fam.get("/api/f").json()["visits"][0]["when"]
+    # the overnight visit blocks a clashing 00:30 visit the next night for the same caregiver
+    assert cg.post(f"/api/c/accept/{sid}").json()["result"] == "confirmed"
+    sid2 = fam.post("/api/f/requests", json={"start": (start + timedelta(minutes=75)).strftime("%Y-%m-%dT%H:%M"),
+                                             "hours": 1}).status_code
+    assert sid2 == 409  # the family can't double-book itself either

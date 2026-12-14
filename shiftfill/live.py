@@ -207,9 +207,7 @@ class LiveStore(Store):
     # ------------------------------------------------------------ requests
 
     def add_request(self, family_id: str, start: datetime, hours: float, needs: list[str], note: str) -> str:
-        end = start + timedelta(hours=hours)
-        if end.date() != start.date():
-            end = datetime.combine(start.date(), datetime.max.time()).replace(second=0, microsecond=0)
+        end = start + timedelta(hours=hours)  # may end after midnight; the rules handle overnight visits
         sid = self.add_shift(family_id, start.date().isoformat(), start.strftime("%H:%M"), end.strftime("%H:%M"))
         with self.lock:
             self.db.execute("INSERT INTO request_info VALUES (?,?,?,?)",

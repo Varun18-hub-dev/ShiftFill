@@ -248,3 +248,11 @@ textarea.input { min-height: 96px; resize: vertical; }
                 min-height: 40px; cursor: pointer; }
 .chips button[aria-pressed="true"] { background: var(--pine); color: #fff; border-color: var(--pine); }
 .chips button[aria-pressed="true"]::before { content: "\2713  "; }
+
+/* the AI's pick: impossible to miss */
+.ai-pick { margin: 12px 14px 0; padding: 14px; border-radius: var(--r-md); background: var(--marigold);
+           color: #2f2204; display: grid; gap: 8px; box-shadow: 0 0 0 4px var(--marigold-wash); }
+.ai-pick b { font-size: 18px; }
+.ai-pick .btn.primary { background: var(--ink); border-color: var(--ink); }
+.ai-pick.new { animation: pick 0.9s ease 3; }
+@keyframes pick { 50% { box-shadow: 0 0 0 10px rgba(232, 169, 46, .35); } }

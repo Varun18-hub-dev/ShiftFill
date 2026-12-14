@@ -28,7 +28,12 @@
         <span class="small muted" id="gpsMsg">Or drag the pin on the map to your area.</span>
       </div>
       <div id="map" style="height:300px;border-radius:12px;border:1px solid var(--line);margin-top:8px"></div>
-      <p class="small muted">Saved rounded to about 100 m. Others only see an approximate area until a visit is confirmed.</p>
+      <div id="pinCheck" hidden style="margin-top:8px;padding:12px;border-radius:12px;background:var(--marigold-wash);border:1px solid #efd9a6">
+        <b>Is the pin on your home or where you'll be?</b>
+        <p class="small" id="acc" style="margin:4px 0 8px"></p>
+        <button type="button" class="btn sm primary" id="pinOk">Yes, the pin is right</button>
+      </div>
+      <p class="small muted">Saved rounded to about 100 m. Others only see an approximate area until a visit is confirmed. Distances shown to others come from this pin, so please check it.</p>
     </div>
 
     <label style="display:flex;gap:10px;align-items:flex-start;font-size:15px">
@@ -42,18 +47,21 @@
 {% block script %}
 <script>window.CLOCK_PREFIX='';
 const ROLE='{{ role }}';
-let pos={lat:12.9716,lon:77.5946},picked=false;
+let pos={lat:12.9716,lon:77.5946},picked=false,pinOk=false;
+function askPin(acc){pinOk=false;const c=document.getElementById('pinCheck');c.hidden=false;
+  document.getElementById('acc').textContent=acc>300?`Your phone's location is rough (about ${Math.round(acc)} m off). Zoom in and drag the pin to the right place.`:'Zoom in to check. Drag the pin if it is off.'}
 const map=L.map('map').setView([pos.lat,pos.lon],12);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
 const mk=L.marker([pos.lat,pos.lon],{draggable:true}).addTo(map);
-mk.on('dragend',()=>{const p=mk.getLatLng();pos={lat:p.lat,lon:p.lng};picked=true;document.getElementById('gpsMsg').textContent='Pin set. Drag again if needed.'});
-map.on('click',e=>{mk.setLatLng(e.latlng);pos={lat:e.latlng.lat,lon:e.latlng.lng};picked=true});
+mk.on('dragend',()=>{const p=mk.getLatLng();pos={lat:p.lat,lon:p.lng};picked=true;document.getElementById('gpsMsg').textContent='Pin set. Drag again if needed.';askPin(0)});
+map.on('click',e=>{mk.setLatLng(e.latlng);pos={lat:e.latlng.lat,lon:e.latlng.lng};picked=true;askPin(0)});
+document.getElementById('pinOk').onclick=()=>{pinOk=true;document.getElementById('pinCheck').hidden=true;document.getElementById('gpsMsg').textContent='Location confirmed.';toast('Location confirmed')};
 document.getElementById('gps').onclick=()=>{
   const m=document.getElementById('gpsMsg');
   if(!navigator.geolocation){m.textContent='Your browser can\'t share location. Drag the pin instead.';return}
   m.textContent='Finding you…';
-  navigator.geolocation.getCurrentPosition(p=>{pos={lat:p.coords.latitude,lon:p.coords.longitude};picked=true;mk.setLatLng([pos.lat,pos.lon]);map.setView([pos.lat,pos.lon],15);
-    m.textContent='Found you. Drag the pin if it\'s off.'},
+  navigator.geolocation.getCurrentPosition(p=>{pos={lat:p.coords.latitude,lon:p.coords.longitude};picked=true;mk.setLatLng([pos.lat,pos.lon]);map.setView([pos.lat,pos.lon],16);
+    m.textContent='Found you.';askPin(p.coords.accuracy||0)},
     ()=>{m.textContent='Location was blocked. Drag the pin to your area instead.'},{enableHighAccuracy:true,timeout:10000});
 };
 document.querySelectorAll('#skills button').forEach(b=>b.onclick=()=>b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true'));
@@ -62,6 +70,7 @@ document.getElementById('f').onsubmit=async e=>{
   const name=document.getElementById('name').value.trim();
   if(name.length<2){toast('Please enter your name',true);document.getElementById('name').focus();return}
   if(!picked){toast('Set your location: use the button or drag the pin',true);return}
+  if(!pinOk){toast('Please check the pin and tap "Yes, the pin is right"',true);document.getElementById('pinCheck').scrollIntoView({block:'center'});return}
   if(!document.getElementById('consent').checked){toast('Please tick the box to join the pilot',true);return}
   const typed=(document.getElementById('otherSkills')?.value||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,3).map(x=>'other:'+x);
   const skills=[...document.querySelectorAll('#skills button[aria-pressed="true"]')].map(b=>b.dataset.v).concat(typed);

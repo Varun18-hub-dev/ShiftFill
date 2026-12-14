@@ -10,7 +10,7 @@ free-text notes from the client or coordinator, which plain code cannot read.
 from __future__ import annotations
 
 import math
-from datetime import datetime
+from datetime import datetime, timedelta
 
 MAX_DISTANCE_MILES = 25.0
 BUFFER_MINUTES = 30
@@ -37,6 +37,8 @@ def miles(a: dict, b: dict) -> float:
 def _span(shift: dict) -> tuple[datetime, datetime]:
     s = datetime.fromisoformat(f"{shift['date']}T{shift['start']}")
     e = datetime.fromisoformat(f"{shift['date']}T{shift['end']}")
+    if e <= s:  # overnight visit, e.g. 23:00-01:00, ends the next day
+        e += timedelta(days=1)
     return s, e
 
 

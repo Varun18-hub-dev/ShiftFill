@@ -18,7 +18,8 @@
     {% if role == 'caregiver' %}
     <div class="field"><label>What can you help with? (optional)</label>
       <div class="chips" id="skills" role="group">{% for k, v in skills.items() %}<button type="button" data-v="{{ k }}" aria-pressed="false">{{ v }}</button>{% endfor %}</div>
-      <p class="small muted">Visits that need a skill you didn't pick won't be offered to you.</p></div>
+      <input id="otherSkills" class="input" maxlength="90" placeholder="Something else? Type it, e.g. Cooking, Physiotherapy" style="margin-top:8px">
+      <p class="small muted">Visits that need a skill from the list that you didn't pick won't be offered to you. Typed skills are shown to the AI when it picks who to ask.</p></div>
     {% endif %}
 
     <div class="field"><label>Where are you?</label>
@@ -62,7 +63,8 @@ document.getElementById('f').onsubmit=async e=>{
   if(name.length<2){toast('Please enter your name',true);document.getElementById('name').focus();return}
   if(!picked){toast('Set your location: use the button or drag the pin',true);return}
   if(!document.getElementById('consent').checked){toast('Please tick the box to join the pilot',true);return}
-  const skills=[...document.querySelectorAll('#skills button[aria-pressed="true"]')].map(b=>b.dataset.v);
+  const typed=(document.getElementById('otherSkills')?.value||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,3).map(x=>'other:'+x);
+  const skills=[...document.querySelectorAll('#skills button[aria-pressed="true"]')].map(b=>b.dataset.v).concat(typed);
   document.getElementById('go').disabled=true;
   try{await api('/api/join',{role:ROLE,name,lat:pos.lat,lon:pos.lon,skills,consent:true});location.href='/app'}
   finally{document.getElementById('go').disabled=false}

@@ -75,6 +75,7 @@ function minePane(){
 function mePane(){
   return `<div class="list stack"><div class="field"><label>What you can help with</label>
     <div class="chips" id="sk">${Object.entries(d.skills).map(([k,v])=>`<button type="button" data-v="${k}" aria-pressed="${d.me.skills.includes(k)}">${esc(v)}</button>`).join('')}</div>
+    <input id="otherSkills" class="input" maxlength="90" placeholder="Something else? Type it, e.g. Cooking, Physiotherapy" value="${esc(d.me.other_skills.join(', '))}">
     <button class="btn sm" style="justify-self:start" onclick="saveSkills()">Save</button></div>
     <div class="field"><label>Your location</label><button class="btn sm" style="justify-self:start" onclick="relocate()">Update to where I am now</button></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn sm quiet" onclick="signout()">Sign out</button><button class="btn sm quiet" onclick="forget()">Delete my data</button></div>
@@ -97,7 +98,8 @@ document.getElementById('sw').onclick=async()=>{await api('/api/c/online',{onlin
 async function accept(id){const r=await api('/api/c/accept/'+id,{});toast(r.result==='confirmed'?'It\'s yours. See My visits for directions.':'Sent. Waiting for confirmation.');tab='mine';load()}
 async function decline(id){await api('/api/c/decline/'+id,{});toast('Hidden. Thanks for letting us know.');load()}
 async function cancelMine(id){const why=prompt('Cancel this visit? Tell the family why (optional):');if(why===null)return;await api('/api/c/cancel/'+id,{reason:why});toast('Cancelled. We\'re finding someone else.');setTimeout(load,800)}
-async function saveSkills(){await api('/api/me/skills',{skills:[...document.querySelectorAll('#sk button[aria-pressed="true"]')].map(b=>b.dataset.v)});toast('Saved');document.getElementById('pane').dataset.t='';load()}
+async function saveSkills(){const typed=document.getElementById('otherSkills').value.split(',').map(x=>x.trim()).filter(Boolean).slice(0,3).map(x=>'other:'+x);
+  await api('/api/me/skills',{skills:[...document.querySelectorAll('#sk button[aria-pressed="true"]')].map(b=>b.dataset.v).concat(typed)});toast('Saved');document.getElementById('pane').dataset.t='';load()}
 function relocate(){if(!navigator.geolocation){toast('Your browser can\'t share location',true);return}
   navigator.geolocation.getCurrentPosition(async p=>{await api('/api/me/location',{lat:p.coords.latitude,lon:p.coords.longitude});toast('Location updated');location.reload()},()=>toast('Location was blocked',true))}
 async function signout(){await api('/api/me/signout',{});location.href='/'}

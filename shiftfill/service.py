@@ -524,6 +524,10 @@ class Service:
         s.add_message(job["caregiver_id"], "out", ack, job_id)
         return {"opened": _fmt_shift(s, sh), "cancelled_by": job["caregiver_id"]}
 
+    def _can_do(self, cg_id: str) -> str:
+        sk = self.store.ref["caregivers_by_id"].get(cg_id, {}).get("skills", [])
+        return (" | can help with: " + ", ".join(k.removeprefix("other:").replace("_", " ") for k in sk)) if sk else ""
+
     def _dist(self, miles: float) -> str:
         return f"{miles * 1.609:.1f} km" if getattr(self.store, "live", False) else f"{miles} mi"
 
@@ -548,7 +552,8 @@ class Service:
             rows.append(f"{c['id']} {c['name']}{' (online in the app now)' if c['id'] in online else ''} | "
                         f"knows client: {'yes' if c['worked_with_client'] else 'no'} | "
                         f"{self._dist(c['miles'])} | {c['hours_after']:.0f}h{' OVERTIME' if c['overtime'] else ''} | "
-                        f"rel {c['reliability']:.2f} | {'/'.join(c['languages'])} | offer: {status.get(c['id'], 'none')}")
+                        f"rel {c['reliability']:.2f} | {'/'.join(c['languages'])} | offer: {status.get(c['id'], 'none')}"
+                        + (self._can_do(c["id"]) if getattr(s, "live", False) else ""))
         return {"shift": _fmt_shift(s, sh), "client_notes": s.notes(sh["client_id"]) or "(none)",
                 "candidates": rows}
 

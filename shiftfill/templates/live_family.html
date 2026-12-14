@@ -40,7 +40,8 @@
             <div class="seg" id="hours" role="group">{% for h in [1,2,3,4,6,8] %}<button type="button" data-v="{{ h }}" aria-pressed="{{ 'true' if h == 2 else 'false' }}">{{ h }} h</button>{% endfor %}</div></div>
           <div class="field"><label>Help needed (optional)</label>
             <div class="chips" id="needs" role="group">{% for k, v in skills.items() %}<button type="button" data-v="{{ k }}" aria-pressed="false">{{ v }}</button>{% endfor %}</div>
-            <p class="small muted">Only caregivers who can do all of these will see this visit.</p></div>
+            <input id="other" class="input" maxlength="80" placeholder="Something else? Type it, e.g. Help with cooking" style="margin-top:8px">
+            <p class="small muted">Only caregivers who can do everything you picked from the list will see this visit. Typed help is passed on to caregivers and the AI.</p></div>
           <div class="field"><label for="note">Anything the caregiver should know? (optional)</label>
             <input id="note" class="input" maxlength="200" placeholder="e.g. Grandma speaks Kannada and Hindi"></div>
           <button class="btn primary" id="askBtn">Ask for this visit</button>
@@ -98,7 +99,7 @@ document.getElementById('ask').onsubmit=async e=>{e.preventDefault();
   const start=startISO();if(!start){toast('Pick a day and a start time',true);return}
   const needs=[...document.querySelectorAll('#needs button[aria-pressed="true"]')].map(b=>b.dataset.v);
   const b=document.getElementById('askBtn');b.disabled=true;
-  try{await api('/api/f/requests',{start,hours,needs,note:document.getElementById('note').value});document.getElementById('note').value='';toast('Asked. Caregivers nearby can see it now.');await load()}finally{b.disabled=false}};
+  try{await api('/api/f/requests',{start,hours,needs,other:document.getElementById('other').value,note:document.getElementById('note').value});document.getElementById('note').value='';document.getElementById('other').value='';toast('Asked. Caregivers nearby can see it now.');await load()}finally{b.disabled=false}};
 async function cancelVisit(id){if(!confirm('Cancel this visit?'))return;await api(`/api/f/requests/${id}/cancel`,{});toast('Visit cancelled');load()}
 async function signout(){await api('/api/me/signout',{});location.href='/'}
 async function forget(){if(!confirm('Delete your name, location and messages from the pilot? This can\'t be undone.'))return;await api('/api/me/delete',{});location.href='/'}

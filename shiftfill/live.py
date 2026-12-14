@@ -39,6 +39,24 @@ SKILLS = {
 }
 
 
+def clean_skills(skills: list[str]) -> list[str]:
+    """Known skills by key, plus up to 3 typed-in ones stored as 'other:<text>'."""
+    out, other = [], []
+    for raw in skills:
+        k = str(raw).strip()
+        if k in SKILLS:
+            out.append(k)
+        elif k:
+            t = " ".join(k.removeprefix("other:").split())[:30]
+            if t and t.lower() not in [o.lower() for o in other]:
+                other.append(t)
+    return sorted(set(out)) + [f"other:{t}" for t in other[:3]]
+
+
+def skill_label(k: str) -> str:
+    return SKILLS.get(k, k.removeprefix("other:"))
+
+
 class LiveStore(Store):
     live = True
 
@@ -126,7 +144,7 @@ class LiveStore(Store):
             raise ValueError("please enter your name")
         if not (-90 <= lat <= 90 and -180 <= lon <= 180):
             raise ValueError("location looks wrong")
-        skills = [s for s in skills if s in SKILLS] if role == "caregiver" else []
+        skills = clean_skills(skills) if role == "caregiver" else []
         prefix = "CG" if role == "caregiver" else "FM"
         with self.lock:
             n = self.db.execute("SELECT COUNT(*) FROM people WHERE role=?", (role,)).fetchone()[0] + 1
@@ -163,7 +181,7 @@ class LiveStore(Store):
 
     def set_skills(self, pid: str, skills: list[str]) -> None:
         with self.lock:
-            self.db.execute("UPDATE people SET skills=? WHERE id=?", (json.dumps([s for s in skills if s in SKILLS]), pid))
+            self.db.execute("UPDATE people SET skills=? WHERE id=?", (json.dumps(clean_skills(skills)), pid))
             self.db.commit()
         self._changed()
 

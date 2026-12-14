@@ -132,3 +132,16 @@ def test_pages():
     for p in ["/app", "/pilot", "/privacy", "/join?role=caregiver"]:
         assert c.get(p).status_code == 200
     assert TestClient(liveweb.app).get("/").status_code == 200
+
+
+def test_typed_skills_and_typed_help():
+    fam = person("family", "Asha")
+    cg = person("caregiver", "Kiran", 0.01, 0, ["dementia", "other:Cooking", "other:  Physio  therapy "])
+    me = cg.get("/api/me").json()
+    assert me["skills"] == ["dementia", "other:Cooking", "other:Physio therapy"]
+    cg.post("/api/c/online", json={"online": True})
+    sid = fam.post("/api/f/requests", json={"start": start_in(), "hours": 1, "other": "help with cooking"}).json()["id"]
+    wait()
+    v = cg.get("/api/c").json()["nearby"][0]
+    assert v["id"] == sid and "Also needs: help with cooking" in v["note"]
+    assert cg.get("/api/c").json()["me"]["other_skills"] == ["Cooking", "Physio therapy"]

@@ -25,7 +25,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
 from . import rules as R
-from .live import SKILLS, LiveStore
+from .live import SKILLS, LiveStore, skill_label
 from .llm import ChatModel, PRESETS
 from .service import Service
 
@@ -312,6 +312,7 @@ class CareRequest(BaseModel):
     start: str = Field(examples=["2026-12-15T17:00"])
     hours: float = Field(2, ge=1, le=12)
     needs: list[str] = []
+    other: str = Field("", max_length=80)   # help needed that isn't in the list, typed by the family
     note: str = Field("", max_length=300)
 
 
@@ -362,7 +363,9 @@ def api_request(r: CareRequest, request: Request, sf_live: str | None = Cookie(N
                 and start_of(s) < start + timedelta(hours=r.hours) and end_of(s) > start]
         if mine:
             raise HTTPException(409, "You already have a visit at that time.")
-        sid = store.add_request(p["id"], start, r.hours, r.needs, r.note.strip())
+        other = " ".join(r.other.split())
+        note = (f"Also needs: {other}. " if other else "") + r.note.strip()
+        sid = store.add_request(p["id"], start, r.hours, r.needs, note.strip())
         job = store.create_job(None, f"{p['name']} asked for care", engine())
         store.update_job(job, shift_id=sid)
         store.log(job, "family", "visit_requested", {"person_id": p["id"], "shift_id": sid, "start": r.start,
@@ -431,7 +434,9 @@ def api_caregiver(sf_live: str | None = Cookie(None)):
                        "eligible": not why, "why_not": "; ".join(why), "offered": sh["id"] in my_offers,
                        "offer_text": my_offers.get(sh["id"], {}).get("text")})
     nearby.sort(key=lambda v: (not v["offered"], not v["eligible"], v["hours_away"]))
-    return {"me": {"name": p["name"], "lat": p["lat"], "lon": p["lon"], "skills": json.loads(p["skills"] or "[]")},
+    my_skills = json.loads(p["skills"] or "[]")
+    return {"me": {"name": p["name"], "lat": p["lat"], "lon": p["lon"], "skills": my_skills,
+                   "other_skills": [skill_label(k) for k in my_skills if k.startswith("other:")]},
             "online": online, "now_label": f"{now:%a %d %b, %H:%M}", "nearby": nearby, "mine": mine,
             "skills": SKILLS}
 

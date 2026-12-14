@@ -173,7 +173,7 @@ textarea.input { min-height: 96px; resize: vertical; }
 /* ---------- caregiver ---------- */
 .cg-shell { display: grid; grid-template-columns: minmax(0, 1fr) 430px; height: calc(100vh - 67px); }
 .cg-map-wrap { position: relative; }
-#map { position: absolute; inset: 0; }
+.cg-map-wrap #map { position: absolute; inset: 0; }
 .cg-side { background: var(--surface); border-left: 1px solid var(--line); overflow: auto; }
 @media (max-width: 560px) { .tabs button { padding: 10px 8px 12px; font-size: 15px; } }
 @media (max-width: 900px) {

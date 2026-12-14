@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Your data · ShiftFill pilot{% endblock %}
+{% block nav %}{% endblock %}
+{% block body %}
+<main class="page" style="max-width:720px">
+  <h1>How your data is used</h1>
+  <div class="stack" style="margin-top:20px">
+    <p>ShiftFill is a student project testing an AI scheduler with friends. It is not a real care service, and nobody will be sent to anyone's home.</p>
+    <p><b>What is recorded:</b> the name you type, your role, your location rounded to about 100 metres, and what you do in the app (going online, asking for care, accepting or declining visits), with times.</p>
+    <p><b>Who sees what:</b> other people see only an approximate area (a few hundred metres off) until a visit is confirmed. Once confirmed, the family and the caregiver see each other's names, and the caregiver sees the family's location.</p>
+    <p><b>Why:</b> to measure how quickly requests get accepted and how well the AI picks caregivers. Results are reported as totals, without names.</p>
+    <p><b>Your choice:</b> in the app, "Delete my data" removes your name, location and messages straight away.</p>
+    <p>Please don't type health details, addresses or phone numbers into notes.</p>
+  </div>
+  <p style="margin-top:24px"><a href="/">Back</a></p>
+</main>
+{% endblock %}

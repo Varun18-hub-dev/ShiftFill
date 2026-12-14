@@ -61,7 +61,8 @@ def check(world: dict, shift: dict, cg: dict) -> list[str]:
     reasons = []
     if cg["id"] == shift["caregiver_id"]:
         reasons.append("is the caregiver who cancelled")
-    missing = [s for s in client["needs"] if s not in cg["skills"]]
+    needs = shift["needs"] if shift.get("needs") is not None else client["needs"]  # live requests carry their own
+    missing = [s for s in needs if s not in cg["skills"]]
     if missing:
         reasons.append("missing skill: " + ", ".join(missing))
     if cg["id"] in client["blocked"]:

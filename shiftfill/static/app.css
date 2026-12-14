@@ -48,7 +48,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* ---------- top bar ---------- */
 .bar { display: flex; align-items: center; gap: 20px; padding: 14px 28px; background: var(--surface);
-       border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 900; }
+       border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 1100; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; color: var(--ink);
          text-decoration: none; }
 .brand svg { flex: none; }
@@ -108,7 +108,7 @@ textarea.input { min-height: 96px; resize: vertical; }
 /* ---------- toast ---------- */
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); opacity: 0;
          background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 999px; font-weight: 700;
-         transition: .2s ease; z-index: 2000; max-width: calc(100% - 32px); }
+         transition: .2s ease; z-index: 2000; max-width: calc(100% - 32px); pointer-events: none; }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 #toast.err { background: var(--red); }
 
@@ -241,3 +241,10 @@ textarea.input { min-height: 96px; resize: vertical; }
 .feed .ts { font-size: 12px; color: var(--ink-3); margin-right: 6px; }
 .ask { border: 1px solid #c8d9ea; background: var(--sky-wash); border-radius: var(--r-md); padding: 14px; }
 .ask + .ask { margin-top: 10px; }
+
+/* chips: multi-select options that keep their natural width */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button { flex: 0 0 auto; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 8px 14px;
+                min-height: 40px; cursor: pointer; }
+.chips button[aria-pressed="true"] { background: var(--pine); color: #fff; border-color: var(--pine); }
+.chips button[aria-pressed="true"]::before { content: "\2713  "; }

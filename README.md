@@ -44,9 +44,34 @@ The model chooses which tool to call next. The tools enforce the rules:
 **Two engines, same tools:** `llm` (the model decides each step) and `rules` (a fixed script with keyword
 reply reading, used as the baseline and when no API key is set).
 
-## The product
+## Live pilot (real people, real time)
 
-Live demo: **https://shiftfill-y885.onrender.com** (fake agency, demo clock runs at 10x).
+**https://shiftfill-y885.onrender.com** now runs a live pilot with friends in Bengaluru:
+
+1. Anyone can join as a **family** or a **caregiver** with just a name and their location (phone GPS,
+   adjustable pin). No accounts or passwords; a consent note explains what is recorded.
+2. A family asks for a care visit: when, how long, what help is needed, and a note.
+3. Every caregiver who is **online** within 25 km sees it on their map at once, and the **AI agent** also
+   offers it to the best-matched caregivers. The first to accept gets it; the family sees who's coming.
+4. A caregiver can decline ("Not for me", and the agent moves on) or cancel later ("I can't make it", and the
+   visit reopens and the agent looks again).
+
+The same hard rules apply as in the simulated evaluation: a caregiver who lacks a skill the visit needs is
+refused, even if they try from the map. Locations are stored rounded to about 100 m and shown to others a
+few hundred metres off until a visit is confirmed. Anyone can delete their data from the app.
+
+`/pilot` shows live totals (people, requests, fills, median time to accept, accepted via AI offer vs map,
+declines, cancellations, guardrail blocks); with the admin token it shows the full event log with names and
+exports it as CSV.
+
+<p><img src="docs/live_caregiver_phone.png" width="260" alt="Caregiver on a phone: the AI picked them for a request"> <img src="docs/live_family.png" width="520" alt="Family: Ravi Kumar is coming, 4.9 km away"></p>
+
+Run it locally: `uvicorn shiftfill.liveweb:app`. The simulated demo agency is still available with
+`uvicorn shiftfill.web:app` (it's what the evaluation below uses).
+
+## The simulated demo agency
+
+Run locally with `uvicorn shiftfill.web:app` (fake Dallas agency, demo clock runs at 10x).
 
 Three apps share one agent and one set of rules:
 
@@ -132,7 +157,7 @@ proposed that were not allowed, so no forbidden caregiver was ever offered.
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                         # 34 tests, no API key needed
+python -m pytest -q                         # 41 tests, no API key needed
 
 uvicorn shiftfill.web:app --reload          # http://127.0.0.1:8000
 ```
@@ -171,11 +196,12 @@ builds a container that serves the app on `$PORT`.
 shiftfill/service.py     agent loop, tools and guardrails, rules engine, clock and deadlines
 shiftfill/store.py       SQLite: shifts, jobs, offers, texts, approvals, audit log
 shiftfill/simulator.py   simulated caregivers with true intents
-shiftfill/web.py         FastAPI app and API; templates/ and static/ for the three apps
+shiftfill/liveweb.py     live pilot app (real people); shiftfill/live.py builds the agent's world from them
+shiftfill/web.py         simulated demo agency; templates/ and static/ for all pages
 shiftfill/eval_agent.py  full-loop evaluation
 shiftfill/rules.py       hard rules, playbook, answer key
 shiftfill/llm.py         client for Groq / OpenAI / Ollama, with tool calling
 shiftfill/agent.py, eval.py   single-decision pipeline and its evaluation
 shiftfill/generate.py    synthetic agency and cases
-tests/                   34 tests: guardrails, approvals, deadlines, restart, web API
+tests/                   41 tests: guardrails, approvals, deadlines, restart, web API
 ```

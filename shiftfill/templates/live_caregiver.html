@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Caregiver · ShiftFill{% endblock %}
+{% block nav %}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+<script src="/static/vendor/leaflet/leaflet.js"></script>
+{% endblock %}
+{% block body %}
+<main class="cg-shell">
+  <div class="cg-map-wrap">
+    <div id="map" aria-label="Map of care visits near you"></div>
+    <div class="need-count" id="needCount" hidden></div>
+    <div class="offline-veil" id="veil" hidden><div><h2>You're offline</h2>
+      <p class="muted">Go online to see who needs care near you. Families can only reach caregivers who are online.</p></div></div>
+  </div>
+  <aside class="cg-side">
+    <div class="presence">
+      <div class="me"><span class="small muted">Signed in as a caregiver</span><b>{{ me.name }}</b></div>
+      <button class="switch" id="sw" role="switch" aria-checked="false" aria-label="Online">Offline</button>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-t="nearby" aria-selected="true">Needs care<span class="count" id="cNear" hidden></span></button>
+      <button role="tab" data-t="mine" aria-selected="false">My visits<span class="count" id="cMine" hidden></span></button>
+      <button role="tab" data-t="me" aria-selected="false">Profile</button>
+    </div>
+    <div id="pane"></div>
+  </aside>
+</main>
+{% endblock %}
+{% block script %}
+<script>window.CLOCK_PREFIX='';
+let tab='nearby',d=null,sel=null,fitted=false;
+const ME=[{{ me.lat }},{{ me.lon }}];
+const map=L.map('map',{zoomControl:false}).setView(ME,13);
+L.control.zoom({position:'bottomleft'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+L.marker(ME,{icon:L.divIcon({className:'',html:'<div class="home-dot" title="You"></div>',iconSize:[18,18]})}).addTo(map).bindTooltip('You');
+const layer=L.layerGroup().addTo(map);
+const pin=(cls,t)=>L.divIcon({className:'pin '+cls,html:`<span>${esc(t)}</span>`,iconSize:null});
+const soon=h=>h<1?'starts within the hour':h<24?`starts in ${Math.round(h)} h`:(Math.round(h/24)===1?'in 1 day':`in ${Math.round(h/24)} days`);
+
+function drawMap(){
+  layer.clearLayers();const pts=[ME];
+  if(d.online)d.nearby.forEach(v=>{const m=L.marker([v.lat,v.lon],{icon:pin(v.offered?'urgent':v.eligible?(v.hours_away<12?'urgent':''):'no',(v.offered?'Asked you · ':'')+v.when.split(', ').pop().split('–')[0])}).addTo(layer);
+    m.on('click',()=>{sel=v.id;tab='nearby';render()});if(v.eligible)pts.push([v.lat,v.lon])});
+  d.mine.forEach(v=>L.marker([v.lat,v.lon],{icon:pin('mine',v.family.split(' ')[0]+' · '+v.when.split(', ').pop().split('–')[0])}).addTo(layer));
+  if(!fitted&&pts.length>1){map.fitBounds(pts,{padding:[60,60],maxZoom:14});fitted=true}
+  const n=d.nearby.filter(v=>v.eligible).length;
+  const nc=document.getElementById('needCount');nc.hidden=!d.online;
+  nc.innerHTML=`<b>${n}</b>${n===1?'visit needs':'visits need'} a caregiver near you`;
+  document.getElementById('veil').hidden=d.online;
+}
+function needCard(v){
+  return `<div class="job ${v.offered?'offer':''} ${sel===v.id?'sel':''}" id="j-${v.id}">
+    ${v.offered?'<span class="pill confirming" style="justify-self:start">The AI picked you for this</span>':''}
+    <div class="row"><span class="t">${esc(v.when)}</span><span class="small muted">${soon(v.hours_away)}</span></div>
+    <div class="meta">${v.km} km away${v.needs.length?' · '+esc(v.needs.join(', ')):''}</div>
+    ${v.note?`<p class="small">"${esc(v.note)}"</p>`:''}
+    ${v.eligible?`<div style="display:flex;gap:8px"><button class="btn care" style="flex:1" onclick="accept('${v.id}')">Accept</button><button class="btn" onclick="decline('${v.id}')">Not for me</button></div>`
+      :`<div class="why">You can't take this one: ${esc(v.why_not)}</div>`}</div>`;
+}
+function nearbyPane(){
+  if(!d.online)return `<div class="list"><p class="empty">Go online to see visits that need a caregiver near you.</p></div>`;
+  const ok=d.nearby.filter(v=>v.eligible),no=d.nearby.filter(v=>!v.eligible);
+  return `<div class="list">${ok.length?ok.map(needCard).join(''):'<p class="empty">Nobody nearby needs care right now. Stay online: new requests show up here and on the map straight away.</p>'}
+    ${no.length?`<details style="margin-top:16px"><summary class="small muted">${no.length} nearby visit${no.length>1?'s':''} you can't take</summary><div style="margin-top:10px">${no.map(needCard).join('')}</div></details>`:''}</div>`;
+}
+function minePane(){
+  if(!d.mine.length)return `<div class="list"><p class="empty">No visits yet. Accept one from "Needs care".</p></div>`;
+  return `<div class="list">${d.mine.map(v=>`<div class="job"><div class="row"><span class="t">${esc(v.when)}</span><span class="small muted">${v.km} km</span></div>
+    <div class="meta">With ${esc(v.family)}${v.needs.length?' · '+esc(v.needs.join(', ')):''}</div>${v.note?`<p class="small">"${esc(v.note)}"</p>`:''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lon}">Directions</a>
+    ${v.started?'':`<button class="btn sm danger" onclick="cancelMine('${v.id}')">I can't make it</button>`}</div></div>`).join('')}</div>`;
+}
+function mePane(){
+  return `<div class="list stack"><div class="field"><label>What you can help with</label>
+    <div class="chips" id="sk">${Object.entries(d.skills).map(([k,v])=>`<button type="button" data-v="${k}" aria-pressed="${d.me.skills.includes(k)}">${esc(v)}</button>`).join('')}</div>
+    <button class="btn sm" style="justify-self:start" onclick="saveSkills()">Save</button></div>
+    <div class="field"><label>Your location</label><button class="btn sm" style="justify-self:start" onclick="relocate()">Update to where I am now</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn sm quiet" onclick="signout()">Sign out</button><button class="btn sm quiet" onclick="forget()">Delete my data</button></div>
+    <p class="small muted"><a href="/privacy">How your data is used</a></p></div>`;
+}
+function render(){
+  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab));
+  const n=d.online?d.nearby.filter(v=>v.eligible).length:0;const cn=document.getElementById('cNear');cn.hidden=!n;cn.textContent=n;
+  const cm=document.getElementById('cMine');cm.hidden=!d.mine.length;cm.textContent=d.mine.length;
+  const sw=document.getElementById('sw');sw.setAttribute('aria-checked',d.online);sw.textContent=d.online?'Online':'Offline';
+  const pane=document.getElementById('pane');
+  if(tab==='me'&&pane.dataset.t==='me')return;  // don't wipe unsaved skill choices
+  pane.dataset.t=tab;pane.innerHTML={nearby:nearbyPane,mine:minePane,me:mePane}[tab]();
+  if(tab==='me')document.querySelectorAll('#sk button').forEach(b=>b.onclick=()=>b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true'));
+  if(sel){const el=document.getElementById('j-'+sel);if(el)el.scrollIntoView({block:'nearest'})}
+}
+async function load(){d=await api('/api/c');setClock(d.now_label);drawMap();render()}
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.t;sel=null;document.getElementById('pane').dataset.t='';render()};
+document.getElementById('sw').onclick=async()=>{await api('/api/c/online',{online:!d.online});toast(d.online?'You\'re offline':'You\'re online. Requests near you show up on the map.');load()};
+async function accept(id){const r=await api('/api/c/accept/'+id,{});toast(r.result==='confirmed'?'It\'s yours. See My visits for directions.':'Sent. Waiting for confirmation.');tab='mine';load()}
+async function decline(id){await api('/api/c/decline/'+id,{});toast('Hidden. Thanks for letting us know.');load()}
+async function cancelMine(id){const why=prompt('Cancel this visit? Tell the family why (optional):');if(why===null)return;await api('/api/c/cancel/'+id,{reason:why});toast('Cancelled. We\'re finding someone else.');setTimeout(load,800)}
+async function saveSkills(){await api('/api/me/skills',{skills:[...document.querySelectorAll('#sk button[aria-pressed="true"]')].map(b=>b.dataset.v)});toast('Saved');document.getElementById('pane').dataset.t='';load()}
+function relocate(){if(!navigator.geolocation){toast('Your browser can\'t share location',true);return}
+  navigator.geolocation.getCurrentPosition(async p=>{await api('/api/me/location',{lat:p.coords.latitude,lon:p.coords.longitude});toast('Location updated');location.reload()},()=>toast('Location was blocked',true))}
+async function signout(){await api('/api/me/signout',{});location.href='/'}
+async function forget(){if(!confirm('Delete your name, location and messages from the pilot? This can\'t be undone.'))return;await api('/api/me/delete',{});location.href='/'}
+load();setInterval(load,3000);
+</script>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}ShiftFill: care, close by{% endblock %}
+{% block nav %}{% endblock %}
+{% block body %}
+<main class="landing">
+  <h1>Ask for care. A caregiver nearby says yes.</h1>
+  <p class="lede">ShiftFill is a student pilot of an AI scheduler for home care. Families ask for a visit, caregivers who are online nearby see it on a map, and an AI agent also asks the best-matched caregivers directly. The first one to accept gets the visit.</p>
+  <div class="doors" style="grid-template-columns:repeat(2,1fr)">
+    <a class="door" href="/join?role=family">
+      <h2>I need care for someone</h2>
+      <p>Ask for a visit, say what help is needed, and see who's coming.</p>
+      <span class="go">Join as a family</span>
+    </a>
+    <a class="door care" href="/join?role=caregiver">
+      <h2>I'm a caregiver</h2>
+      <p>Go online, see who needs help near you on the map, and accept visits.</p>
+      <span class="go">Join as a caregiver</span>
+    </a>
+  </div>
+  <p class="demo-note" style="margin-top:36px">This is a pilot with friends, not a real care service: nobody is actually sent to a home. Your name, rounded location and what you do in the app are recorded for a student project. <a href="/privacy">How your data is used</a> · <a href="/pilot">Pilot numbers</a></p>
+</main>
+{% endblock %}

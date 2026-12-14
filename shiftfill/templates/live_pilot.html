@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Pilot numbers · ShiftFill{% endblock %}
+{% block nav %}{% endblock %}
+{% block body %}
+<main class="page wide">
+  <h1>Pilot numbers</h1>
+  <p class="muted" style="margin-top:6px">Live totals from everyone using the pilot. Names and the full event log are visible only with the admin token.</p>
+  <section class="panel" style="margin-top:22px"><table class="table" id="stats"></table></section>
+  <section class="panel" style="margin-top:22px">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+      <h2>Everything that happened</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn sm" onclick="unlock()">Enter admin token</button>
+        <button class="btn sm" onclick="exportCsv()">Download CSV</button>
+        <label class="small" style="display:flex;gap:6px;align-items:center">Matching
+          <select id="engine" class="input" style="min-height:34px;padding:4px 8px;width:auto" onchange="setEngine(this.value)"><option value="llm">AI agent</option><option value="rules">Simple rules</option></select></label>
+      </div>
+    </div>
+    <div style="overflow:auto;margin-top:12px"><table class="table"><thead><tr><th>Time</th><th>Who</th><th>What</th><th>Visit</th></tr></thead><tbody id="feed"><tr><td colspan="4" class="empty">Enter the admin token to see the log.</td></tr></tbody></table></div>
+  </section>
+</main>
+{% endblock %}
+{% block script %}
+<script>
+const LABELS={families:'Families joined',caregivers:'Caregivers joined',caregivers_online_now:'Caregivers online now',care_requests:'Care requests',filled:'Requests accepted by a caregiver',
+ still_open:'Still waiting',expired_unfilled:'Not accepted before the start',cancelled_by_family:'Cancelled by the family',median_minutes_to_fill:'Median minutes from request to accepted',
+ accepted_from_ai_offer:'Accepted after the AI asked them',accepted_from_map:'Accepted straight from the map',ai_offers_sent:'Offers the AI sent',declines:'"Not for me" taps',
+ caregiver_cancellations:'Caregivers who cancelled an accepted visit',guardrail_blocks:'AI actions blocked by the rules',engine:'Matching engine'};
+const tok=()=>remember('sf_admin')||'';
+async function stats(){const s=await api('/api/pilot/stats');document.getElementById('stats').innerHTML=Object.entries(LABELS).map(([k,l])=>`<tr><td>${l}</td><td style="text-align:right;font-weight:800">${s[k]??'–'}</td></tr>`).join('');document.getElementById('engine').value=s.engine}
+async function feed(){if(!tok())return;const r=await fetch('/api/pilot/feed',{headers:{'X-Admin-Token':tok()}});if(!r.ok)return;const f=await r.json();
+ document.getElementById('feed').innerHTML=f.map(e=>`<tr><td class="small">${e.ts.replace('T',' ')}</td><td>${esc(e.who||e.actor)}</td><td>${esc(e.kind.replaceAll('_',' '))}<div class="small muted">${esc(e.detail)}</div></td><td class="small">${esc(e.shift_id)}</td></tr>`).join('')||'<tr><td colspan=4 class="empty">Nothing yet.</td></tr>'}
+function unlock(){const t=prompt('Admin token:');if(t){remember('sf_admin',t);feed()}}
+function exportCsv(){if(!tok()){unlock();if(!tok())return}location.href='/api/pilot/export.csv?token='+encodeURIComponent(tok())}
+async function setEngine(v){const r=await fetch('/api/pilot/settings',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Token':tok()},body:JSON.stringify({engine:v})});if(!r.ok){toast('Enter the admin token first',true)}stats()}
+stats();feed();setInterval(()=>{stats();feed()},5000);
+</script>
+{% endblock %}

@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Care for your family · ShiftFill{% endblock %}
+{% block nav %}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+<script src="/static/vendor/leaflet/leaflet.js"></script>
+{% endblock %}
+{% block body %}
+<main class="page">
+  <div style="display:flex;flex-wrap:wrap;gap:10px 20px;align-items:end;justify-content:space-between">
+    <div><p class="muted small">Signed in as a family</p><h1>Hi {{ me.name.split(' ')[0] }}</h1></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn sm quiet" onclick="signout()">Sign out</button>
+      <button class="btn sm quiet" onclick="forget()">Delete my data</button>
+    </div>
+  </div>
+
+  <div class="cols" style="margin-top:24px">
+    <section class="stack" aria-label="Your visits">
+      <div style="position:relative;height:340px;border-radius:var(--r-lg);overflow:hidden;border:1px solid var(--line)">
+        <div id="map" style="position:absolute;inset:0"></div>
+        <div class="need-count" id="near" style="left:auto;right:14px;top:14px"></div>
+      </div>
+      <div id="visits"></div>
+    </section>
+
+    <aside>
+      <section class="panel" aria-labelledby="ask-h">
+        <h2 id="ask-h">Ask for a care visit</h2>
+        <form id="ask" class="stack" novalidate>
+          <div class="field"><label>Day</label>
+            <div class="seg" id="day" role="group">
+              <button type="button" data-v="0" aria-pressed="true">Today</button>
+              <button type="button" data-v="1" aria-pressed="false">Tomorrow</button>
+              <button type="button" data-v="pick" aria-pressed="false">Another day</button>
+            </div>
+            <input type="date" id="date" class="input" hidden></div>
+          <div class="field"><label for="time">Start time</label><input type="time" id="time" class="input" step="900"></div>
+          <div class="field"><label>How long</label>
+            <div class="seg" id="hours" role="group">{% for h in [1,2,3,4,6,8] %}<button type="button" data-v="{{ h }}" aria-pressed="{{ 'true' if h == 2 else 'false' }}">{{ h }} h</button>{% endfor %}</div></div>
+          <div class="field"><label>Help needed (optional)</label>
+            <div class="chips" id="needs" role="group">{% for k, v in skills.items() %}<button type="button" data-v="{{ k }}" aria-pressed="false">{{ v }}</button>{% endfor %}</div>
+            <p class="small muted">Only caregivers who can do all of these will see this visit.</p></div>
+          <div class="field"><label for="note">Anything the caregiver should know? (optional)</label>
+            <input id="note" class="input" maxlength="200" placeholder="e.g. Grandma speaks Kannada and Hindi"></div>
+          <button class="btn primary" id="askBtn">Ask for this visit</button>
+          <p class="small muted">Caregivers who are online nearby see it right away, and the AI also asks the best matches. The first one to accept gets it.</p>
+        </form>
+      </section>
+    </aside>
+  </div>
+</main>
+{% endblock %}
+{% block script %}
+<script>window.CLOCK_PREFIX='';
+let d=null,dayChoice='0',hours=2,fitted=false;
+const map=L.map('map',{zoomControl:false}).setView([{{ me.lat }},{{ me.lon }}],13);
+L.control.zoom({position:'bottomleft'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+L.marker([{{ me.lat }},{{ me.lon }}],{icon:L.divIcon({className:'',html:'<div class="home-dot" title="You"></div>',iconSize:[18,18]})}).addTo(map).bindTooltip('You');
+const layer=L.layerGroup().addTo(map);
+
+const pad=n=>String(n).padStart(2,'0');
+(function defaultTime(){const t=new Date(Date.now()+75*60000);t.setMinutes(Math.ceil(t.getMinutes()/15)*15);document.getElementById('time').value=pad(t.getHours())+':'+pad(t.getMinutes())})();
+function seg(id,cb,multi){document.getElementById(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(multi){b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')}else{document.querySelectorAll('#'+id+' button').forEach(x=>x.setAttribute('aria-pressed',x===b))}cb&&cb(b.dataset.v)})}
+seg('day',v=>{dayChoice=v;document.getElementById('date').hidden=v!=='pick'});seg('hours',v=>hours=+v);seg('needs',null,true);
+
+function startISO(){
+  const t=document.getElementById('time').value;if(!t)return null;
+  let day;if(dayChoice==='pick'){day=document.getElementById('date').value;if(!day)return null}
+  else{const x=new Date(d?d.now:Date.now());x.setDate(x.getDate()+(+dayChoice));day=x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate())}
+  return day+'T'+t;
+}
+function card(v){
+  const k=v.status.key;
+  const big=v.upcoming&&k!=='closed';
+  return `<div class="visit" style="grid-template-columns:1fr auto;${big?'':'opacity:.75'}">
+    <div><div class="time" style="font-size:18px">${esc(v.when)}</div>
+      <div style="margin-top:6px"><span class="pill ${k}">${esc(v.status.label)}</span>${v.caregiver?` <span class="small muted">· ${v.caregiver.km} km away</span>`:''}</div>
+      ${v.needs.length||v.note?`<p class="small muted" style="margin-top:6px">${esc([v.needs.join(', '),v.note].filter(Boolean).join(' · '))}</p>`:''}</div>
+    <div>${v.upcoming&&k!=='cancelled'?`<button class="btn sm quiet" onclick="cancelVisit('${v.id}')">Cancel</button>`:''}</div></div>`;
+}
+async function load(){
+  d=await api('/api/f');setClock(d.now_label);
+  const up=d.visits.filter(v=>v.upcoming),past=d.visits.filter(v=>!v.upcoming);
+  document.getElementById('visits').innerHTML=(up.length?`<h2 style="margin:6px 0 10px">Your visits</h2>${up.reverse().map(card).join('')}`
+    :`<div class="panel"><h2>No visits yet</h2><p class="muted" style="margin-top:6px">Ask for one on the right. You'll see here who's coming.</p></div>`)
+    +(past.length?`<details style="margin-top:16px"><summary class="small muted">Earlier (${past.length})</summary><div style="margin-top:8px">${past.map(card).join('')}</div></details>`:'');
+  layer.clearLayers();
+  d.caregivers_online.forEach(c=>L.circleMarker([c.lat,c.lon],{radius:7,color:'#fff',weight:2,fillColor:'#2e6b5e',fillOpacity:.9}).addTo(layer).bindTooltip(`Caregiver online, about ${c.km} km away`));
+  up.filter(v=>v.caregiver).forEach(v=>L.marker([v.caregiver.lat,v.caregiver.lon],{icon:L.divIcon({className:'pin mine',html:`<span>${esc(v.caregiver.name.split(' ')[0])}</span>`,iconSize:null})}).addTo(layer));
+  const n=d.caregivers_online.length;
+  document.getElementById('near').innerHTML=`<b style="color:var(--pine)">${n}</b>${n===1?'caregiver':'caregivers'} online near you`;
+  if(!fitted&&n){map.fitBounds([[{{ me.lat }},{{ me.lon }}],...d.caregivers_online.map(c=>[c.lat,c.lon])],{padding:[40,40],maxZoom:14});fitted=true}
+}
+document.getElementById('ask').onsubmit=async e=>{e.preventDefault();
+  const start=startISO();if(!start){toast('Pick a day and a start time',true);return}
+  const needs=[...document.querySelectorAll('#needs button[aria-pressed="true"]')].map(b=>b.dataset.v);
+  const b=document.getElementById('askBtn');b.disabled=true;
+  try{await api('/api/f/requests',{start,hours,needs,note:document.getElementById('note').value});document.getElementById('note').value='';toast('Asked. Caregivers nearby can see it now.');await load()}finally{b.disabled=false}};
+async function cancelVisit(id){if(!confirm('Cancel this visit?'))return;await api(`/api/f/requests/${id}/cancel`,{});toast('Visit cancelled');load()}
+async function signout(){await api('/api/me/signout',{});location.href='/'}
+async function forget(){if(!confirm('Delete your name, location and messages from the pilot? This can\'t be undone.'))return;await api('/api/me/delete',{});location.href='/'}
+load();setInterval(load,3000);
+</script>
+{% endblock %}

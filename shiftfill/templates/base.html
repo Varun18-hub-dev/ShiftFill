@@ -11,11 +11,11 @@
   <a class="brand" href="/" aria-label="ShiftFill home">
     <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#2e6b5e"/><path d="M7 13.5l4 4 8-9" stroke="#e8a92e" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
     ShiftFill</a>
-  <nav aria-label="Apps">
+  {% block nav %}<nav aria-label="Apps">
     <a href="/family" class="{% block nav_family %}{% endblock %}">Family</a>
     <a href="/caregiver" class="{% block nav_cg %}{% endblock %}">Caregiver</a>
     <a href="/coordinator" class="{% block nav_coord %}{% endblock %}">Agency</a>
-  </nav>
+  </nav>{% endblock %}
   <span class="spacer"></span>
   {% if feedback_url %}<a class="btn sm care" href="{{ feedback_url }}" target="_blank" rel="noopener">Give feedback</a>{% endif %}
   <span class="clock" id="clock" title="Demo clock" hidden></span>
@@ -26,7 +26,7 @@
 async function api(path, body, method){const r=await fetch(path,{method:method||(body?'POST':'GET'),headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});const j=await r.json().catch(()=>({}));if(!r.ok){toast(j.detail||('Something went wrong ('+r.status+')'),true);throw new Error(j.detail)}return j}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 let _tt;function toast(m,err){const t=document.getElementById('toast');t.textContent=m;t.className='show'+(err?' err':'');clearTimeout(_tt);_tt=setTimeout(()=>t.className='',3200)}
-function setClock(label){const c=document.getElementById('clock');c.hidden=false;c.textContent='Demo time: '+label}
+function setClock(label){const c=document.getElementById('clock');c.hidden=false;c.textContent=(window.CLOCK_PREFIX??'Demo time: ')+label}
 function remember(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
 </script>
 {% block script %}{% endblock %}

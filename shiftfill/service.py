@@ -105,6 +105,8 @@ class Service:
         self.sim = simulator                 # CaregiverSimulator or None (real people reply)
         self.usage = Usage()
         self.persist_sim = persist_sim       # web app: keep queued simulated replies across restarts
+        self.deadline_min = DEADLINE_BEFORE_START_MIN
+        self.offer_cutoff_min = OFFER_CUTOFF_BEFORE_START_MIN
         if persist_sim and simulator is not None:
             simulator.load(store.meta("sim_state"))
 
@@ -209,9 +211,10 @@ class Service:
                 continue
             sh = s.shift(j["shift_id"])
             start = datetime.fromisoformat(f"{sh['date']}T{sh['start']}")
-            if s.now() >= start - timedelta(minutes=DEADLINE_BEFORE_START_MIN):
+            if s.now() >= start - timedelta(minutes=self.deadline_min):
                 try:
-                    self._escalate(j["id"], "not filled 1 hour before the start", actor="code")
+                    self._escalate(j["id"], "nobody accepted before the start" if self.deadline_min == 0
+                               else "not filled 1 hour before the start", actor="code")
                 except Stop:
                     pass
 
@@ -223,7 +226,7 @@ class Service:
             if j["status"] not in DONE and j["shift_id"]:
                 sh = self.store.shift(j["shift_id"])
                 times.append(datetime.fromisoformat(f"{sh['date']}T{sh['start']}")
-                             - timedelta(minutes=DEADLINE_BEFORE_START_MIN))
+                             - timedelta(minutes=self.deadline_min))
         return min(times, default=None)
 
     # ================================================================ running the agent
@@ -521,12 +524,19 @@ class Service:
         s.add_message(job["caregiver_id"], "out", ack, job_id)
         return {"opened": _fmt_shift(s, sh), "cancelled_by": job["caregiver_id"]}
 
+    def _dist(self, miles: float) -> str:
+        return f"{miles * 1.609:.1f} km" if getattr(self.store, "live", False) else f"{miles} mi"
+
     def _allowed(self, job_id: int) -> list[dict]:
         s = self.store
         sh = self._job_shift(job_id)
         cands, _ = rules.filter_candidates(s.world(), sh)
         canceller = s.job(job_id)["caregiver_id"]
-        return [c for c in cands if c["id"] != canceller]
+        out = [c for c in cands if c["id"] != canceller]
+        if getattr(s, "live", False):  # live pilot: only people who are online in the app right now
+            online = s.online_ids()
+            out = [c for c in out if c["id"] in online]
+        return out
 
     def t_list_candidates(self, job_id: int):
         s = self.store
@@ -537,7 +547,7 @@ class Service:
         for c in self._allowed(job_id):
             rows.append(f"{c['id']} {c['name']}{' (online in the app now)' if c['id'] in online else ''} | "
                         f"knows client: {'yes' if c['worked_with_client'] else 'no'} | "
-                        f"{c['miles']} mi | {c['hours_after']:.0f}h{' OVERTIME' if c['overtime'] else ''} | "
+                        f"{self._dist(c['miles'])} | {c['hours_after']:.0f}h{' OVERTIME' if c['overtime'] else ''} | "
                         f"rel {c['reliability']:.2f} | {'/'.join(c['languages'])} | offer: {status.get(c['id'], 'none')}")
         return {"shift": _fmt_shift(s, sh), "client_notes": s.notes(sh["client_id"]) or "(none)",
                 "candidates": rows}
@@ -557,7 +567,7 @@ class Service:
         if len(outstanding) >= MAX_OUTSTANDING:
             raise ValueError(f"{len(outstanding)} offers are already waiting for answers; wait first")
         start = datetime.fromisoformat(f"{sh['date']}T{sh['start']}")
-        if s.now() > start - timedelta(minutes=OFFER_CUTOFF_BEFORE_START_MIN):
+        if s.now() > start - timedelta(minutes=self.offer_cutoff_min):
             raise ValueError("too close to the start to send offers; escalate")
         text = self._clean_text(sh, text)
         if s.meta("mode") == "approve_offers":
@@ -749,6 +759,6 @@ class Service:
             d = date.fromisoformat(sh["date"])
             for c in ranked[:n]:
                 self.call_tool(job_id, "send_offer", {"caregiver_id": c["id"], "text":
-                    f"Hi {c['name'].split()[0]}, can you cover a shift {d:%a %d %b} {sh['start']}-{sh['end']}, "
-                    f"about {c['miles']} mi from you? Reply YES or NO."})
+                    f"Hi {c['name'].split()[0]}, can you cover a visit {d:%a %d %b} {sh['start']}-{sh['end']}, "
+                    f"about {self._dist(c['miles'])} from you? Reply YES or NO."})
         self.call_tool(job_id, "wait", {"minutes": WAIT_DEFAULT_MIN})

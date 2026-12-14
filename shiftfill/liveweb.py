@@ -429,8 +429,8 @@ def api_caregiver(sf_live: str | None = Cookie(None)):
         if sh["status"] not in ("open", "needs_human") or sh["caregiver_id"] or start_of(sh) <= now:
             continue
         d = km(cg, fam)
-        if d > NEARBY_KM or sh["id"] in hidden:
-            continue
+        if sh["id"] in hidden or (d > NEARBY_KM and sh["id"] not in my_offers):
+            continue  # beyond the map radius, unless the AI asked this caregiver directly
         job = store.job_for_shift(sh["id"])
         why = R.check(view, sh, cg)
         if job and job["caregiver_id"] == p["id"]:

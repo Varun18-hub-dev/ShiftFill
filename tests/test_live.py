@@ -167,3 +167,14 @@ def test_taps_stay_fast_while_the_ai_is_thinking(monkeypatch):
     wait()
     assert liveweb.store.shift(sid)["caregiver_id"].startswith("CG")
     assert liveweb.store.job_for_shift(sid)["status"] == "filled"  # the agent stopped cleanly afterwards
+
+
+def test_ai_offer_beyond_map_radius_is_still_shown():
+    fam = person("family", "Asha")                       # central Bengaluru
+    far = person("caregiver", "Doddaballapur CG", 0.3, 0.0)  # about 33 km north: past the 25 km map radius
+    far.post("/api/c/online", json={"online": True})
+    sid = fam.post("/api/f/requests", json={"start": start_in(), "hours": 1}).json()["id"]
+    wait()
+    near = far.get("/api/c").json()["nearby"]
+    assert [v["id"] for v in near] == [sid] and near[0]["offered"]  # the AI asked them, so they can see it
+    assert far.post(f"/api/c/accept/{sid}").json()["result"] == "confirmed"
